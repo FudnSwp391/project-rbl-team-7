@@ -1,0 +1,27 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: tourify-mysql
+    restart: unless-stopped
+    ports:
+      - "${TOURIFY_MYSQL_PORT:-3306}:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: "${TOURIFY_MYSQL_ROOT_PASSWORD:-Root@123456}"
+      MYSQL_ROOT_HOST: "%"
+      MYSQL_DATABASE: "Tourify"
+      TZ: "Asia/Ho_Chi_Minh"
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+07:00
+    volumes:
+      - tourify_mysql_data:/var/lib/mysql
+      - ./tourify.sql:/docker-entrypoint-initdb.d/01-tourify.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  tourify_mysql_data:

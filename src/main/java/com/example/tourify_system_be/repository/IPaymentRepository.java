@@ -6,4 +6,5 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface IPaymentRepository extends JpaRepository<Payment, String> {
+    boolean existsByOrderCode(Long orderCode);
 }
