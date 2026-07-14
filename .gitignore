@@ -1,8 +1,31 @@
 HELP.md
+
+### Build output ###
+/target/
 target/
+*.class
+*.jar
+*.war
+*.ear
+*.nar
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
+
+### Logs and temp files ###
+*.log
+*.tmp
+*.temp
+*.pid
+*.seed
+*.dump
+*.dumpstream
+hs_err_pid*
+replay_pid*
+
+### OS files ###
+.DS_Store
+Thumbs.db
 
 ### STS ###
 .apt_generated
@@ -14,7 +37,7 @@ target/
 .sts4-cache
 
 ### IntelliJ IDEA ###
-.idea
+.idea/
 *.iws
 *.iml
 *.ipr
@@ -32,6 +55,16 @@ build/
 ### VS Code ###
 .vscode/
 
-### Custom ###
+### Local environment and secrets ###
+.env
+.env.*
+!.env.example
 /config/application-secrets.yml
+/config/*.local.yml
+/config/*.secret.yml
 /src/main/resources/credentials.json
+/target/classes/credentials.json
+
+### Local generated artifacts ###
+/tmp/
+/logs/

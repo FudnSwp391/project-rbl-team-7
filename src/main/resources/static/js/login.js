@@ -10,6 +10,14 @@ function parseJwt(token) {
   }
 }
 
+function isTokenUsable(token) {
+  const decoded = parseJwt(token);
+  if (!decoded || !decoded.exp) {
+    return false;
+  }
+  return decoded.exp * 1000 > Date.now();
+}
+
 // 🔒 Ẩn/hiện mật khẩu
 function togglePassword() {
   const passwordField = document.getElementById('password');
@@ -31,13 +39,19 @@ document.addEventListener('DOMContentLoaded', () => {
   // Nếu đã có token → decode & redirect theo role
   const existingToken = localStorage.getItem('accessToken');
   if (existingToken) {
-    const decoded = parseJwt(existingToken);
-    if (decoded && decoded.role === 'SUB_COMPANY') {
-      window.location.href = '/tourify/dashboard';
+    if (!isTokenUsable(existingToken)) {
+      localStorage.removeItem('accessToken');
+      localStorage.removeItem('username');
+      localStorage.removeItem('role');
     } else {
-      window.location.href = '/tourify/landing';
+      const decoded = parseJwt(existingToken);
+      if (decoded && decoded.role === 'SUB_COMPANY') {
+        window.location.href = '/tourify/dashboard';
+      } else {
+        window.location.href = '/tourify/landing';
+      }
+      return;
     }
-    return;
   }
 
   const loginForm = document.querySelector('form');

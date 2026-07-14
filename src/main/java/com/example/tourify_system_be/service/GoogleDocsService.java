@@ -23,6 +23,11 @@ public class GoogleDocsService {
 
         // 1) Load credentials.json từ resources
         InputStream in = getClass().getResourceAsStream("/credentials.json");
+        if (in == null) {
+            this.docsService = null;
+            return;
+        }
+
         GoogleCredential credential = GoogleCredential.fromStream(in)
                 .createScoped(Collections.singletonList("https://www.googleapis.com/auth/documents"));
 
@@ -37,6 +42,10 @@ public class GoogleDocsService {
 
     /** Thêm đoạn text vào cuối document */
     public void appendText(String text) throws Exception {
+        if (docsService == null) {
+            return;
+        }
+
         Request insertReq = new Request()
                 .setInsertText(new InsertTextRequest()
                         .setText(text + "\n")

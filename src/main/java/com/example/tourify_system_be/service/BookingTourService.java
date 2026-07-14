@@ -37,23 +37,12 @@ public class BookingTourService {
         // Tách token khỏi chuỗi "Bearer ..."
         String tokenValue = token.startsWith("Bearer ") ? token.substring(7) : token;
 
-        // Tìm token trong DB
-        TokenAuthentication tokenAuth = iTokenAuthenticationRepository.findByTokenValue(tokenValue);
-        if (tokenAuth == null) {
-            throw new AppException(ErrorCode.INVALID_TOKEN, "Không tim thấy token trong DB!");
-        }
-
-        // Kiểm tra nếu token đã hết hạn hoặc bị vô hiệu
-        TokenAuthentication session = iTokenAuthenticationRepository.findByTokenValue(tokenValue);
-        if (session == null || !session.getIsUsed()) {
-            throw new AppException(ErrorCode.SESSION_EXPIRED, "Token này không tồn tại trong hệ thống!");
-        }
-        if (!session.getIsUsed()) {
-            throw new AppException(ErrorCode.SESSION_EXPIRED, "Hết phiên đăng nhập!");
-        }
+        jwtUtil.validateToken(tokenValue);
 
         // Trích xuất thông tin user
-        User user = tokenAuth.getUser();
+        String userId = jwtUtil.extractUserId(tokenValue);
+        User user = iUserRepository.findById(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "User không hợp lệ."));
 
         // Kiểm tra trạng thái tài khoản
         if (!"active".equalsIgnoreCase(user.getStatus())) {

@@ -15,7 +15,7 @@ import java.util.Date;
 public class JwtUtil {
 
     private SecretKey secretKey;
-    private final long EXPIRATION_TIME = 60 * 60 * 1000; // 1h
+    private final long EXPIRATION_TIME = 24 * 60 * 60 * 1000; // 1 day, aligned with token_authentication.expires_at
 
     @PostConstruct
     public void init() {

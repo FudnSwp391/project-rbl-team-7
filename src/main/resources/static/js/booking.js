@@ -1,5 +1,46 @@
 var isCardRevealed = false;
 
+function parseJwtPayload(token) {
+    try {
+        const payload = token.split('.')[1];
+        return JSON.parse(atob(payload));
+    } catch (e) {
+        return null;
+    }
+}
+
+function getValidAccessToken() {
+    const token = localStorage.getItem('accessToken');
+    const payload = token ? parseJwtPayload(token) : null;
+    if (!token || !payload || !payload.exp || payload.exp * 1000 <= Date.now()) {
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('username');
+        localStorage.removeItem('role');
+        return null;
+    }
+    return token;
+}
+
+function requireLoginAgain() {
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('username');
+    localStorage.removeItem('role');
+
+    Swal.fire({
+        icon: 'warning',
+        title: 'Phiên đăng nhập đã hết hạn',
+        text: 'Vui lòng đăng nhập lại để tiếp tục thanh toán.',
+        confirmButtonText: 'Đăng nhập',
+        confirmButtonColor: '#3085d6'
+    }).then(() => {
+        window.location.href = '/tourify/login';
+    });
+}
+
+function isAuthError(data) {
+    return data && [1006, 1007, 1022].includes(data.code);
+}
+
 
 // Xử lý áp dụng mã khuyến mãi khi nhấn nút "Áp dụng"
 document.getElementById("applyPromotionBtn").addEventListener("click", () => {
@@ -157,6 +198,12 @@ function showLoading(btn) {
 let lastBookingId = null; // Lưu bookingId để reload QR
 
 function handleCheckout(btn) {
+    const token = getValidAccessToken();
+    if (!token) {
+        requireLoginAgain();
+        return;
+    }
+
     // Code P thêm
     const adultCount = parseInt(document.getElementById("adultInput").value) || 0;
     const childCount = parseInt(document.getElementById("childInput").value) || 0;
@@ -201,7 +248,7 @@ function handleCheckout(btn) {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
-            'Authorization': 'Bearer ' + localStorage.getItem('accessToken')
+            'Authorization': 'Bearer ' + token
         },
         body: JSON.stringify({
             tourId: tourId,
@@ -227,10 +274,15 @@ function handleCheckout(btn) {
                     qrModal.show();
                 });
             } else {
+                if (isAuthError(data)) {
+                    requireLoginAgain();
+                    return;
+                }
+
                 Swal.fire({
                     icon: 'error',
                     title: 'Đặt tour thất bại',
-                    text: 'Chưa nhập ngày bắt đầu',
+                    text: data.message || 'Chưa nhập ngày bắt đầu',
                     confirmButtonColor: '#d33'
                 });
             }
@@ -250,10 +302,10 @@ function handleCheckout(btn) {
 }
 
 function handlerevealQRCodeModal(bookingId) {
-    const token = localStorage.getItem('accessToken');
+    const token = getValidAccessToken();
     const qrCanvas = document.getElementById("qr");
     if (!token) {
-        alert("Bạn chưa đăng nhập.");
+        requireLoginAgain();
         return;
     }
     if (!bookingId) {
@@ -295,7 +347,11 @@ function handlerevealQRCodeModal(bookingId) {
                 // <<< Thêm dòng này
                 startBookingStatusPolling(bookingId);
             } else {
-                alert('Không thể tạo thanh toán. Vui lòng thử lại.');
+                if (isAuthError(data)) {
+                    requireLoginAgain();
+                    return;
+                }
+                alert(data.message || 'Không thể tạo thanh toán. Vui lòng thử lại.');
             }
         })
         .catch(err => {
@@ -322,9 +378,16 @@ function startBookingStatusPolling(bookingId) {
 
     bookingStatusInterval = setInterval(async () => {
         try {
+            const token = getValidAccessToken();
+            if (!token) {
+                clearInterval(bookingStatusInterval);
+                requireLoginAgain();
+                return;
+            }
+
             const res = await fetch(`/tourify/api/booking/status/${bookingId}`, {
                 headers: {
-                    'Authorization': 'Bearer ' + localStorage.getItem('accessToken')
+                    'Authorization': 'Bearer ' + token
                 }
             });
             const data = await res.json();
@@ -1053,4 +1116,3 @@ function toggleCardNumber(event) {
 
     isCardNumberVisible = !isCardNumberVisible;
 }
-
