@@ -8,6 +8,8 @@ import com.example.tourify_system_be.repository.IServicesRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.apache.poi.ss.usermodel.*;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.core.io.ByteArrayResource;
@@ -25,6 +27,7 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class SuggestTourService {
+    private static final Logger log = LoggerFactory.getLogger(SuggestTourService.class);
 
     private final ChatClient chatClient; // từ Spring AI
     private final IServicesRepository serviceRepository;
@@ -56,19 +59,20 @@ public class SuggestTourService {
             }
             """.formatted(req.getPlace(), req.getCategory(), req.getDuration());
 
-        // 3. Gọi AI qua Spring AI
-        String aiText = chatClient.prompt()
-                .user(prompt)
-                .call()
-                .content();
+        String aiText;
+        try {
+            // 3. Gọi AI qua Spring AI
+            aiText = callAi(prompt);
+        } catch (Exception e) {
+            log.warn("Suggest tour AI call failed: {}", e.getMessage());
+            return buildSuggestTourFallback(req, serviceIds, activityIds);
+        }
 
         // 4. Làm sạch kết quả: loại bỏ dấu ``` nếu AI vẫn trả về markdown
-        aiText = aiText.replace("```json", "")
-                .replace("```", "")
-                .trim();
+        aiText = cleanJsonText(aiText);
 
         // 5. Parse JSON
-        String tourName = req.getDuration() + " Day " + req.getPlace();
+        String tourName = buildFallbackTourName(req.getPlace(), req.getCategory(), req.getDuration());
         String description = aiText;
         try {
             ObjectMapper mapper = new ObjectMapper();
@@ -85,6 +89,8 @@ public class SuggestTourService {
 
         // 6. Trả kết quả
         return SuggestTourResponse.builder()
+                .place(req.getPlace())
+                .category(req.getCategory())
                 .tourName(tourName)
                 .description(description)
                 .price(req.getDuration() * 200)
@@ -124,19 +130,22 @@ public class SuggestTourService {
         try {
             ByteArrayResource resource = new ByteArrayResource(image.getBytes());
 
-            String aiText = chatClient.prompt()
-                    .user(u -> u
-                            .media(MimeTypeUtils.IMAGE_JPEG, resource)
-                            .text(prompt)
-                    )
-                    .call()
-                    .content();
+            String aiText;
+            try {
+                aiText = chatClient.prompt()
+                        .user(u -> u
+                                .media(MimeTypeUtils.IMAGE_JPEG, resource)
+                                .text(prompt)
+                        )
+                        .call()
+                        .content();
+            } catch (Exception e) {
+                log.warn("Suggest tour from image AI call failed: {}", e.getMessage());
+                return buildImageSuggestFallback(serviceIds, activityIds);
+            }
 
             // Làm sạch kết quả
-            aiText = aiText
-                    .replace("```json", "")
-                    .replace("```", "")
-                    .trim();
+            aiText = cleanJsonText(aiText);
 
             // Nếu AI trả về lẫn giải thích, chỉ lấy phần từ { đến }
             if (aiText.contains("{") && aiText.contains("}")) {
@@ -183,8 +192,8 @@ public class SuggestTourService {
                     .activityIds(activityIds)
                     .build();
 
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to process image", e);
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to read image", e);
         }
     }
 
@@ -206,13 +215,16 @@ public class SuggestTourService {
     }
     """.formatted(duration, place, String.join(", ", services));
 
-        String aiText = chatClient.prompt()
-                .user(prompt)
-                .call()
-                .content();
+        String aiText;
+        try {
+            aiText = callAi(prompt);
+        } catch (Exception e) {
+            log.warn("Generate itinerary AI call failed: {}", e.getMessage());
+            return buildItineraryFallback(place, duration);
+        }
 
         // Làm sạch
-        aiText = aiText.replace("```json","").replace("```","").trim();
+        aiText = cleanJsonText(aiText);
         if (aiText.contains("{") && aiText.contains("}")) {
             aiText = aiText.substring(aiText.indexOf("{"), aiText.lastIndexOf("}")+1);
         }
@@ -225,6 +237,86 @@ public class SuggestTourService {
             System.err.println("Parse JSON error: " + e.getMessage());
         }
         return response;
+    }
+
+    private String callAi(String prompt) {
+        return chatClient.prompt()
+                .user(prompt)
+                .call()
+                .content();
+    }
+
+    private String cleanJsonText(String aiText) {
+        return aiText.replace("```json", "")
+                .replace("```", "")
+                .trim();
+    }
+
+    private SuggestTourResponse buildSuggestTourFallback(
+            SuggestTourRequest req,
+            List<String> serviceIds,
+            List<String> activityIds
+    ) {
+        return SuggestTourResponse.builder()
+                .place(req.getPlace())
+                .category(req.getCategory())
+                .tourName(buildFallbackTourName(req.getPlace(), req.getCategory(), req.getDuration()))
+                .description(buildFallbackDescription(req.getPlace(), req.getCategory(), req.getDuration()))
+                .price(req.getDuration() * 200)
+                .serviceIds(serviceIds)
+                .activityIds(activityIds)
+                .build();
+    }
+
+    private SuggestTourResponse buildImageSuggestFallback(List<String> serviceIds, List<String> activityIds) {
+        int duration = 3;
+        return SuggestTourResponse.builder()
+                .tourName("AI Tour")
+                .description("Không thể phân tích ảnh bằng AI lúc này. Vui lòng nhập thủ công địa điểm, loại tour và thời lượng.")
+                .price(duration * 200)
+                .place("")
+                .category("")
+                .serviceIds(serviceIds)
+                .activityIds(activityIds)
+                .build();
+    }
+
+    private String buildFallbackTourName(String place, String category, int duration) {
+        String safePlace = isBlank(place) ? "Travel" : place.trim();
+        String safeCategory = isBlank(category) ? "Experience" : category.trim();
+        return duration + " Day " + safePlace + " " + safeCategory + " Tour";
+    }
+
+    private String buildFallbackDescription(String place, String category, int duration) {
+        String safePlace = isBlank(place) ? "địa điểm đã chọn" : place.trim();
+        String safeCategory = isBlank(category) ? "du lịch" : category.trim();
+        return String.format(
+                "Khám phá %s trong %d ngày với hành trình %s được gợi ý tự động khi AI tạm thời không khả dụng.",
+                safePlace,
+                duration,
+                safeCategory
+        );
+    }
+
+    private AiItineraryResponse buildItineraryFallback(String place, int duration) {
+        List<AiItineraryResponse.DayPlan> itinerary = new ArrayList<>();
+        for (int day = 1; day <= duration; day++) {
+            itinerary.add(AiItineraryResponse.DayPlan.builder()
+                    .day(day)
+                    .activities(List.of(
+                            "Tham quan các điểm nổi bật tại " + place,
+                            "Tự do trải nghiệm ẩm thực và văn hóa địa phương"
+                    ))
+                    .build());
+        }
+        return AiItineraryResponse.builder()
+                .itinerary(itinerary)
+                .estimatedPrice(duration * 1_000_000D)
+                .build();
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
     }
 
 

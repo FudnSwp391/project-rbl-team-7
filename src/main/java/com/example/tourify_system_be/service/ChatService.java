@@ -8,6 +8,8 @@ import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.content.Media;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.util.MimeTypeUtils;
 import org.springframework.web.multipart.MultipartFile;
@@ -28,6 +30,18 @@ import java.util.regex.Pattern;
 
 @Service
 public class ChatService {
+    private static final Logger log = LoggerFactory.getLogger(ChatService.class);
+
+    private static final String AI_QUOTA_MESSAGE = """
+            Xin lỗi, trợ lý AI đang tạm hết quota Gemini nên chưa thể trả lời câu hỏi mở lúc này.
+            Bạn vẫn có thể hỏi các thông tin tour có sẵn như danh sách tour, tour theo địa điểm, giá, số ngày hoặc số người.
+            """;
+
+    private static final String AI_UNAVAILABLE_MESSAGE = """
+            Xin lỗi, trợ lý AI đang tạm thời không phản hồi.
+            Bạn vẫn có thể hỏi các thông tin tour có sẵn như danh sách tour, tour theo địa điểm, giá, số ngày hoặc số người.
+            """;
+
     private final ChatClient chatClient;
     private final TourService tourService;
     private final GoogleDocsService gdocs;
@@ -192,14 +206,19 @@ public class ChatService {
                 .build();
 
 
-        return chatClient.prompt()
-                .options(chatOptions)
-                .system("You are Tourify.AI")
-                .user(promptUserSpec
-                        -> promptUserSpec.media(media)
-                        .text(message))
-                .call()
-                .content();
+        try {
+            return chatClient.prompt()
+                    .options(chatOptions)
+                    .system("You are Tourify.AI")
+                    .user(promptUserSpec
+                            -> promptUserSpec.media(media)
+                            .text(message))
+                    .call()
+                    .content();
+        } catch (Exception e) {
+            log.warn("AI image chat failed: {}", e.getMessage());
+            return getAiFailureMessage(e);
+        }
     }
 
     // ------------------ Các hàm phụ ----------------------
@@ -456,7 +475,35 @@ public class ChatService {
             """);
         UserMessage user = new UserMessage(message);
         Prompt prompt   = new Prompt(system, user);
-        return chatClient.prompt(prompt).call().content();
+        try {
+            return chatClient.prompt(prompt).call().content();
+        } catch (Exception e) {
+            log.warn("AI chat failed: {}", e.getMessage());
+            return getAiFailureMessage(e);
+        }
+    }
+
+    private String getAiFailureMessage(Exception e) {
+        return isAiQuotaExceeded(e) ? AI_QUOTA_MESSAGE : AI_UNAVAILABLE_MESSAGE;
+    }
+
+    private boolean isAiQuotaExceeded(Throwable throwable) {
+        Throwable current = throwable;
+        while (current != null) {
+            String message = current.getMessage();
+            if (message != null) {
+                String normalized = message.toLowerCase(Locale.ROOT);
+                if (normalized.contains("429")
+                        || normalized.contains("quota")
+                        || normalized.contains("resource_exhausted")
+                        || normalized.contains("rate-limit")
+                        || normalized.contains("rate limit")) {
+                    return true;
+                }
+            }
+            current = current.getCause();
+        }
+        return false;
     }
 
     // ------- Format/Parse Helper -------

@@ -221,10 +221,10 @@ public class TourService {
                 .touristNumberAssigned(tour.getTouristNumberAssigned())
                 .thumbnail(tour.getThumbnail())
                 .status(tour.getStatus())
-                .placeName(tour.getPlace().getPlaceName())
-                .categoryName(tour.getCategory().getCategoryName())
+                .placeName(getPlaceName(tour))
+                .categoryName(getCategoryName(tour))
                 .rating(BigDecimal.valueOf(5.0)) // hoặc tính trung bình nếu cần
-                .createdByUserName(tour.getManageBy().getUserId())
+                .createdByUserName(getManageByUserName(tour))
                 .bookedCustomerCount(0) // nếu chưa có booking, để mặc định
                 .build();
     }
@@ -540,17 +540,25 @@ public class TourService {
 
         // 3. Lấy list category & place user hay chọn nhất
         Set<String> preferredCategories = bookingTours.stream()
-                .map(b -> b.getTour().getCategory().getCategoryName())
+                .map(BookingTour::getTour)
+                .map(this::getCategoryName)
+                .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
         preferredCategories.addAll(favorites.stream()
-                .map(f -> f.getTour().getCategory().getCategoryName())
+                .map(TourFavorite::getTour)
+                .map(this::getCategoryName)
+                .filter(Objects::nonNull)
                 .collect(Collectors.toSet()));
 
         Set<String> preferredPlaces = bookingTours.stream()
-                .map(b -> b.getTour().getPlace().getPlaceName())
+                .map(BookingTour::getTour)
+                .map(this::getPlaceName)
+                .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
         preferredPlaces.addAll(favorites.stream()
-                .map(f -> f.getTour().getPlace().getPlaceName())
+                .map(TourFavorite::getTour)
+                .map(this::getPlaceName)
+                .filter(Objects::nonNull)
                 .collect(Collectors.toSet()));
 
         // 4. Query Tour gợi ý: nơi ở (address), hoặc nơi hay booking, hoặc cùng category đã booking/fav
@@ -567,6 +575,24 @@ public class TourService {
         }
 
         return tours.stream().distinct().limit(6).toList();
+    }
+
+    private String getCategoryName(Tour tour) {
+        return tour != null && tour.getCategory() != null
+                ? tour.getCategory().getCategoryName()
+                : null;
+    }
+
+    private String getPlaceName(Tour tour) {
+        return tour != null && tour.getPlace() != null
+                ? tour.getPlace().getPlaceName()
+                : null;
+    }
+
+    private String getManageByUserName(Tour tour) {
+        return tour != null && tour.getManageBy() != null
+                ? tour.getManageBy().getUserName()
+                : null;
     }
 
 }
