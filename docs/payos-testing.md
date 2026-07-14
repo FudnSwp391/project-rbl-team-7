@@ -17,12 +17,10 @@ http://localhost:8080/tourify
 Du an doc cac bien nay tu `config/application-secrets.yml` hoac environment variables:
 
 ```sh
-export PAYOS_CLIENT_ID="your-client-id"
-export PAYOS_API_KEY="your-api-key"
-export PAYOS_CHECKSUM_KEY="your-checksum-key"
-export RETURN_URL="api/payment-success"
-export CANCEL_URL="payment-cancel"
+sh scripts/create-local-secrets.sh
 ```
+
+Sau do mo `config/application-secrets.yml` va thay cac gia tri `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`, `RETURN_URL`, `CANCEL_URL`.
 
 Khi test webhook tren PayOS dashboard, webhook URL can tro ve backend public URL:
 

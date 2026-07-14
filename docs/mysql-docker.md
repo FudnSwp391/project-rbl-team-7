@@ -13,11 +13,13 @@ Lan dau container khoi tao, Docker se import `tourify.sql` vao database `Tourify
 ## Chay app voi MySQL Docker
 
 ```sh
+sh scripts/create-local-secrets.sh
 sh scripts/run-local-mysql.sh
 ```
 
-Script nay tu dong:
+Hai lenh tren se:
 
+- tao `config/application-secrets.yml` local voi placeholder neu ban chua co file nay;
 - bat container MySQL;
 - doi MySQL healthy;
 - override `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` cho dung database `Tourify`;
