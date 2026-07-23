@@ -18,23 +18,35 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 // ==== 1. Load user list từ API ====
-// Sửa hàm này nhận tham số preferedUserId
 function loadUserList(preferedUserId) {
+    // Fix issue where localStorage might save the string "null"
+    if (preferedUserId === "null") {
+        preferedUserId = null;
+    }
+
     fetch('/tourify/api/messages/users', {
         headers: { Authorization: 'Bearer ' + accessToken }
     })
     .then(res => res.json())
-    .then(users => {
+    .then(usersRes => {
+        // Handle case where backend returns APIResponse (error or wrapped)
+        let users = [];
+        if (Array.isArray(usersRes)) {
+            users = usersRes;
+        } else if (usersRes && usersRes.result && Array.isArray(usersRes.result)) {
+            users = usersRes.result;
+        } else if (usersRes && usersRes.code && usersRes.code !== 1000) {
+            console.error("API error fetching messages/users:", usersRes);
+        }
+
         const usersArr = users.map(u => ({
-            id: u.userId,
-            name: u.userName,
+            id: u.userId || u.id,
+            name: u.userName || u.name,
             avatar: u.avatar || 'https://via.placeholder.com/44',
             online: u.online
         }));
         renderUserList(usersArr);
 
-        // Nếu preferedUserId (ví dụ khoanguyen1) không có trong usersArr,
-        // => Fetch info của userId này từ API profile để hiển thị và cho phép chat mới!
         if (preferedUserId && usersArr.some(u => u.id === preferedUserId)) {
             startChat(preferedUserId);
         } else if (preferedUserId) {
@@ -44,24 +56,45 @@ function loadUserList(preferedUserId) {
             })
             .then(res => res.json())
             .then(userRes => {
-                // Giả sử APIResponse trả về result chứa info user
-                const user = userRes.result || userRes;
-                const newUser = {
-                    id: user.userId,
-                    name: user.userName,
-                    avatar: user.avatar || 'https://via.placeholder.com/44',
-                    online: user.online
-                };
-                usersArr.push(newUser);
-                userMap[newUser.id] = newUser;
-                renderUserList(usersArr); // render lại user list
-                startChat(newUser.id);    // mở khung chat luôn
+                if (userRes.code === 1000 && userRes.result) {
+                    const user = userRes.result;
+                    const newUser = {
+                        id: user.userId,
+                        name: user.userName || user.companyName || "Người dùng",
+                        avatar: user.avatar || 'https://via.placeholder.com/44',
+                        online: user.online || false
+                    };
+                    usersArr.push(newUser);
+                    userMap[newUser.id] = newUser;
+                    renderUserList(usersArr);
+                    startChat(newUser.id);
+                } else {
+                    console.error("Failed to fetch preferred user details:", userRes);
+                    showEmptyState();
+                }
+            }).catch(e => {
+                console.error("Error fetching preferred user:", e);
+                showEmptyState();
             });
 
         } else if (usersArr.length > 0) {
             startChat(usersArr[0].id);
+        } else {
+            showEmptyState();
         }
+    }).catch(e => {
+        console.error("Error loading user list:", e);
+        showEmptyState();
     });
+}
+
+function showEmptyState() {
+    currentChatUser = null;
+    document.getElementById('chatAvatar').style.display = 'none';
+    document.getElementById('chatUserName').textContent = 'Chưa có cuộc trò chuyện';
+    document.getElementById('chatUserStatus').textContent = 'Vui lòng chọn một người dùng để bắt đầu trò chuyện.';
+    document.getElementById('chatMessages').innerHTML = '<div class="text-center text-muted mt-5"><i class="fas fa-comments fa-3x mb-3 text-light"></i><p>Bạn chưa có tin nhắn nào.</p></div>';
+    document.querySelector('.chat-input-bar').style.display = 'none';
 }
 
 
@@ -102,7 +135,9 @@ function startChat(userId) {
     const activeEl = document.querySelector(`.user-item[data-id="${userId}"]`);
     if (activeEl) activeEl.classList.add('active');
 
-    // Cập nhật header chat
+    // Cập nhật header chat và hiển thị lại các phần tử bị ẩn
+    document.getElementById('chatAvatar').style.display = 'block';
+    document.querySelector('.chat-input-bar').style.display = 'flex';
     document.getElementById('chatAvatar').src = currentChatUser.avatar;
     document.getElementById('chatUserName').textContent = currentChatUser.name;
     document.getElementById('chatUserStatus').textContent = currentChatUser.online ? 'Đang hoạt động' : '';
@@ -118,10 +153,26 @@ function loadHistory(userId) {
         headers: { Authorization: 'Bearer ' + accessToken }
     })
     .then(res => res.json())
-    .then(history => {
+    .then(historyRes => {
+        let history = [];
+        if (Array.isArray(historyRes)) {
+            history = historyRes;
+        } else if (historyRes && historyRes.result && Array.isArray(historyRes.result)) {
+            history = historyRes.result;
+        } else if (historyRes && historyRes.code && historyRes.code !== 1000) {
+            console.error("API error fetching message history:", historyRes);
+        }
+
         document.getElementById('chatMessages').innerHTML = '';
         history.forEach(m => addMessage(m, m.senderId === myUserId));
-    });
+        
+        // Gọi API đánh dấu đã đọc
+        fetch(`/tourify/api/messages/mark-read?with=${userId}`, {
+            method: 'POST',
+            headers: { Authorization: 'Bearer ' + accessToken }
+        }).catch(e => console.error("Error marking messages as read: ", e));
+    })
+    .catch(e => console.error("Error loading chat history:", e));
 }
 
 // ==== 5. Thêm tin nhắn vào khung chat ====

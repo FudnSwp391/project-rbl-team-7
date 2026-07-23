@@ -5,6 +5,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 
 import java.util.Collection;
 import java.util.List;
@@ -22,6 +24,10 @@ public interface ITourRepository extends JpaRepository<Tour, String>, JpaSpecifi
 
   @Query("SELECT t FROM Tour t WHERE t.tourId = :tourId")
   Optional<Tour> findTourByTourId(@Param("tourId") String tourId);
+
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT t FROM Tour t WHERE t.tourId = :tourId")
+  Optional<Tour> findByIdWithLock(@Param("tourId") String tourId);
 
   Tour findByTourId(String tourId);
 

@@ -7,6 +7,7 @@ import lombok.*;
 import lombok.experimental.FieldDefaults;
 
 import java.time.Instant;
+
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -39,7 +40,7 @@ public class UserCreateRequest {
     // Cho phép null. Nếu null thì backend sẽ mặc định là false (nam)
     Boolean gender;
 
-    // Phục vụ đăng ký công ty tour
-    String taxId;
-    String businessLicenseUrl;
+    String website;
+    String description;
+    String verificationLink;
 }

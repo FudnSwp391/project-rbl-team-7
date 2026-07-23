@@ -1,5 +1,46 @@
 var isCardRevealed = false;
 
+function parseJwtPayload(token) {
+    try {
+        const payload = token.split('.')[1];
+        return JSON.parse(atob(payload));
+    } catch (e) {
+        return null;
+    }
+}
+
+function getValidAccessToken() {
+    const token = localStorage.getItem('accessToken');
+    const payload = token ? parseJwtPayload(token) : null;
+    if (!token || !payload || !payload.exp || payload.exp * 1000 <= Date.now()) {
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('username');
+        localStorage.removeItem('role');
+        return null;
+    }
+    return token;
+}
+
+function requireLoginAgain() {
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('username');
+    localStorage.removeItem('role');
+
+    Swal.fire({
+        icon: 'warning',
+        title: 'Phiên đăng nhập đã hết hạn',
+        text: 'Vui lòng đăng nhập lại để tiếp tục thanh toán.',
+        confirmButtonText: 'Đăng nhập',
+        confirmButtonColor: '#3085d6'
+    }).then(() => {
+        window.location.href = '/tourify/login';
+    });
+}
+
+function isAuthError(data) {
+    return data && [1006, 1007, 1022].includes(data.code);
+}
+
 
 // Xử lý áp dụng mã khuyến mãi khi nhấn nút "Áp dụng"
 document.getElementById("applyPromotionBtn").addEventListener("click", () => {
@@ -157,6 +198,12 @@ function showLoading(btn) {
 let lastBookingId = null; // Lưu bookingId để reload QR
 
 function handleCheckout(btn) {
+    const token = getValidAccessToken();
+    if (!token) {
+        requireLoginAgain();
+        return;
+    }
+
     // Code P thêm
     const adultCount = parseInt(document.getElementById("adultInput").value) || 0;
     const childCount = parseInt(document.getElementById("childInput").value) || 0;
@@ -181,6 +228,10 @@ function handleCheckout(btn) {
         });
         return;
     }
+
+    // Lấy phương thức thanh toán đã chọn
+    const selectedPayment = document.querySelector('input[name="payment"]:checked')?.value || 'VIETQR';
+
     // Code của Huy
     btn.disabled = true;
     btn.innerHTML = `<i class="fas fa-spinner fa-spin me-2"></i>Processing...`;
@@ -192,8 +243,14 @@ function handleCheckout(btn) {
     const startDateRaw = document.getElementById("startDateDisplay").value;
     let dayStart = null;
     if (startDateRaw) {
-        const [d, m, y] = startDateRaw.split("-");        // tách "dd-mm-yyyy"
-        dayStart = `${y}-${m}-${d}T08:00:00`;             // thành "yyyy-MM-ddTHH:mm:ss"
+        const parts = startDateRaw.split("-");
+        let y, m, d;
+        if (parts[0].length === 4) {
+            [y, m, d] = parts; // YYYY-MM-DD
+        } else {
+            [d, m, y] = parts; // DD-MM-YYYY
+        }
+        dayStart = `${y}-${m}-${d}T08:00:00`;
     }
 
     // Gọi API booking
@@ -201,36 +258,72 @@ function handleCheckout(btn) {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
-            'Authorization': 'Bearer ' + localStorage.getItem('accessToken')
+            'Authorization': 'Bearer ' + token
         },
         body: JSON.stringify({
             tourId: tourId,
             adultNumber: adultCount,
             childNumber: childCount,
-            dayStart: dayStart
+            dayStart: dayStart,
+            paymentMethod: selectedPayment
         })
     })
         .then(res => res.json())
         .then(data => {
             if (data.code === 1000 && data.result && data.result.bookingId) {
                 lastBookingId = data.result.bookingId;
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Đặt tour thành công!',
-                    text: 'Thông tin đặt tour đã được lưu. Vui lòng thanh toán để hoàn tất.',
-                    confirmButtonColor: '#3085d6',
-                    allowOutsideClick: false,
-                    allowEscapeKey: false
-                }).then(() => {
-                    handlerevealQRCodeModal(lastBookingId);
-                    const qrModal = new bootstrap.Modal(document.getElementById("qrModal"));
-                    qrModal.show();
-                });
+
+                if (selectedPayment === 'OFFICE') {
+                    // Luồng Pay at Office: hiện thông báo thành công, không tạo QR
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Booking Confirmed!',
+                        html: `
+                            <div style="text-align: left; padding: 10px 0;">
+                                <p style="margin-bottom: 12px;">Your booking has been reserved successfully.</p>
+                                <div style="background: #fff3e0; border-radius: 12px; padding: 14px 18px; border-left: 4px solid #ff9800;">
+                                    <p style="margin: 0 0 6px; font-weight: 600; color: #e65100;">
+                                        <i class="fas fa-info-circle me-1"></i> What's next?
+                                    </p>
+                                    <p style="margin: 0; color: #555; font-size: 0.92rem;">
+                                        Please visit any <strong>Tourify office</strong> to complete your payment
+                                        by cash or card <strong>at least 3 days</strong> before your departure date.
+                                    </p>
+                                </div>
+                            </div>
+                        `,
+                        confirmButtonText: '<i class="fas fa-user me-2"></i>Go to My Bookings',
+                        confirmButtonColor: '#00b894',
+                        allowOutsideClick: false,
+                        allowEscapeKey: false
+                    }).then(() => {
+                        window.location.href = "/tourify/user/profile?tab=history";
+                    });
+                } else {
+                    // Luồng VietQR: tạo QR code thanh toán (giữ nguyên logic cũ)
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Đặt tour thành công!',
+                        text: 'Thông tin đặt tour đã được lưu. Vui lòng thanh toán để hoàn tất.',
+                        confirmButtonColor: '#3085d6',
+                        allowOutsideClick: false,
+                        allowEscapeKey: false
+                    }).then(() => {
+                        handlerevealQRCodeModal(lastBookingId);
+                        const qrModal = new bootstrap.Modal(document.getElementById("qrModal"));
+                        qrModal.show();
+                    });
+                }
             } else {
+                if (isAuthError(data)) {
+                    requireLoginAgain();
+                    return;
+                }
+
                 Swal.fire({
                     icon: 'error',
                     title: 'Đặt tour thất bại',
-                    text: 'Chưa nhập ngày bắt đầu',
+                    text: data.message || 'Chưa nhập ngày bắt đầu',
                     confirmButtonColor: '#d33'
                 });
             }
@@ -250,10 +343,10 @@ function handleCheckout(btn) {
 }
 
 function handlerevealQRCodeModal(bookingId) {
-    const token = localStorage.getItem('accessToken');
+    const token = getValidAccessToken();
     const qrCanvas = document.getElementById("qr");
     if (!token) {
-        alert("Bạn chưa đăng nhập.");
+        requireLoginAgain();
         return;
     }
     if (!bookingId) {
@@ -265,6 +358,34 @@ function handlerevealQRCodeModal(bookingId) {
 
     const totalText = document.querySelector('.total-row span:last-child').textContent.trim();
     const amount = parseInt(totalText.replace(/[^\d]/g, ''));
+
+    // Gán số tiền vào UI mới của Modal
+    const qrTotalAmountEl = document.getElementById("qrTotalAmount");
+    if (qrTotalAmountEl) {
+        qrTotalAmountEl.textContent = totalText;
+    }
+
+    // Reset bộ đếm thời gian
+    const countdownEl = document.getElementById("qrCountdown");
+    if (countdownEl) {
+        countdownEl.textContent = "15:00";
+        let min = 15;
+        let sec = 0;
+        if (window.qrCountdownInterval) clearInterval(window.qrCountdownInterval);
+        window.qrCountdownInterval = setInterval(() => {
+            if (sec === 0) {
+                if (min === 0) {
+                    clearInterval(window.qrCountdownInterval);
+                    return;
+                }
+                min--;
+                sec = 59;
+            } else {
+                sec--;
+            }
+            countdownEl.textContent = `${min.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+        }, 1000);
+    }
 
     // Gọi API tạo QR code với bookingId
     fetch('/tourify/api/payment/create', {
@@ -295,7 +416,11 @@ function handlerevealQRCodeModal(bookingId) {
                 // <<< Thêm dòng này
                 startBookingStatusPolling(bookingId);
             } else {
-                alert('Không thể tạo thanh toán. Vui lòng thử lại.');
+                if (isAuthError(data)) {
+                    requireLoginAgain();
+                    return;
+                }
+                alert(data.message || 'Không thể tạo thanh toán. Vui lòng thử lại.');
             }
         })
         .catch(err => {
@@ -322,9 +447,16 @@ function startBookingStatusPolling(bookingId) {
 
     bookingStatusInterval = setInterval(async () => {
         try {
+            const token = getValidAccessToken();
+            if (!token) {
+                clearInterval(bookingStatusInterval);
+                requireLoginAgain();
+                return;
+            }
+
             const res = await fetch(`/tourify/api/booking/status/${bookingId}`, {
                 headers: {
-                    'Authorization': 'Bearer ' + localStorage.getItem('accessToken')
+                    'Authorization': 'Bearer ' + token
                 }
             });
             const data = await res.json();
@@ -347,7 +479,7 @@ function startBookingStatusPolling(bookingId) {
                     allowEscapeKey: false
                 }).then(() => {
                     // Chuyển hướng sau khi người dùng bấm OK
-                    window.location.href = "/tourify/user/profile";
+                    window.location.href = "/tourify/user/profile?tab=history";
                 });
             }
         } catch (err) {
@@ -917,6 +1049,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 dateFormat: "Y-m-d",
                 altInput: true,
                 altFormat: "d-m-Y",
+                defaultDate: rawDates.length > 0 ? rawDates[0] : null, // Chọn mặc định ngày đầu tiên có trong list
                 enable: rawDates,      // chỉ bật các ngày API trả về
                 clickOpens: false,     // chúng ta tự open qua event listener bên dưới
                 onDayCreate(_, __, fp, dayElem) {
@@ -1053,4 +1186,3 @@ function toggleCardNumber(event) {
 
     isCardNumberVisible = !isCardNumberVisible;
 }
-

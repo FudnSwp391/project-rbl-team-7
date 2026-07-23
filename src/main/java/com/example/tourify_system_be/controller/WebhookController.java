@@ -18,7 +18,6 @@ import vn.payos.type.WebhookData;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/payment")
@@ -42,19 +41,21 @@ public class WebhookController {
 //        NO DELETING THIS CODE
 //        System.out.println("rawBody: " + rawBody);
 //        return ResponseEntity.ok("Webhook xử lý thành công");
-
         try {
-            // Parse JSON
             ObjectMapper objectMapper = new ObjectMapper();
             ObjectNode webhook = (ObjectNode) objectMapper.readTree(rawBody);
             Webhook webhookObj = objectMapper.treeToValue(webhook, Webhook.class);
 
-            // Xác minh chữ ký PayOS
             WebhookData data = payOS.verifyPaymentWebhookData(webhookObj);
+            if (!isSuccessfulPayment(webhookObj, data)) {
+                return ResponseEntity.ok("Webhook ignored");
+            }
 
             Long orderCode = data.getOrderCode();
+            if (paymentRepository.existsByOrderCode(orderCode)) {
+                return ResponseEntity.ok("Webhook already processed");
+            }
 
-            // Truy mapping từ orderCode
             PaymentOrderRef ref = orderRefRepository.findById(orderCode)
                     .orElseThrow(() -> new RuntimeException("Không tìm thấy orderCode trong hệ thống"));
 
@@ -62,37 +63,43 @@ public class WebhookController {
             String bookingId = ref.getBookingId();
             System.out.println("Webhook hợp lệ: orderCode=" + orderCode + ", userId=" + userId + ", bookingId=" + bookingId);
 
-            // Lấy BookingTour tương ứng (giả định bạn có bảng này)
             BookingTour booking = bookingTourRepository
                     .findByBookingId(bookingId)
                     .orElseThrow(() -> new RuntimeException("Không tìm thấy booking cho user và tour"));
+
+            if (!data.getAmount().equals(booking.getTotalPrice())) {
+                throw new RuntimeException("Số tiền webhook không khớp booking");
+            }
+
             booking.setStatus("SUCCESS");
             bookingTourRepository.save(booking);
 
-            // Lấy phương thức thanh toán mặc định
-            PaymentMethod defaultMethod = paymentMethodRepository
-                    .findByMethodName("PayOS")
-                    .orElseThrow(() -> new RuntimeException("Không tìm thấy phương thức thanh toán mặc định"));
+            PaymentMethod defaultMethod = getOrCreatePayOSMethod();
 
-            // Lưu Payment
             Payment payment = Payment.builder()
                     .booking(booking)
                     .paymentMethod(defaultMethod)
                     .amount(BigDecimal.valueOf(data.getAmount()))
                     .status("SUCCESS")
                     .paymentReference(data.getReference())
-                    .payAt(LocalDateTime.parse(data.getTransactionDateTime(), DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")))
+                    .payAt(parsePayAt(data.getTransactionDateTime()))
                     .orderCode(data.getOrderCode())
                     .payerName(data.getCounterAccountName())
                     .payerAccountNumber(data.getCounterAccountNumber())
-                    .currency(data.getCurrency())
+                    .currency(data.getCurrency() == null ? "VND" : data.getCurrency())
                     .build();
 
             paymentRepository.save(payment);
 
             User user = userRepository.findByUserId(userId);
             Tour tour = tourRepository.findByTourId(booking.getTour().getTourId());
-            emailService.sendBookingPAIDEmail(booking, tour, user);
+            if (user != null && tour != null) {
+                try {
+                    emailService.sendBookingPAIDEmail(booking, tour, user);
+                } catch (Exception mailError) {
+                    mailError.printStackTrace();
+                }
+            }
 
 
             return ResponseEntity.ok("Webhook xử lý thành công");
@@ -101,5 +108,34 @@ public class WebhookController {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Webhook không hợp lệ");
         }
     }
-}
 
+    private boolean isSuccessfulPayment(Webhook webhook, WebhookData data) {
+        return Boolean.TRUE.equals(webhook.getSuccess())
+                && "00".equals(data.getCode())
+                && data.getOrderCode() != null
+                && data.getAmount() != null;
+    }
+
+    private PaymentMethod getOrCreatePayOSMethod() {
+        return paymentMethodRepository.findByMethodName("PayOS")
+                .orElseGet(() -> paymentMethodRepository.save(PaymentMethod.builder()
+                        .methodName("PayOS")
+                        .description("PayOS bank transfer")
+                        .isActive(true)
+                        .createdAt(LocalDateTime.now())
+                        .updatedAt(LocalDateTime.now())
+                        .build()));
+    }
+
+    private LocalDateTime parsePayAt(String transactionDateTime) {
+        if (transactionDateTime == null || transactionDateTime.isBlank()) {
+            return LocalDateTime.now();
+        }
+
+        try {
+            return LocalDateTime.parse(transactionDateTime, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+        } catch (Exception ignored) {
+            return LocalDateTime.now();
+        }
+    }
+}

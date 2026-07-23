@@ -66,33 +66,21 @@ public class UserService {
     static class PendingUser {
         private final User user;
         private final Instant tokenCreatedAt;
-        private final String taxId;
-        private final String businessLicenseUrl;
+        private final String website;
+        private final String description;
 
-        public PendingUser(User user, Instant tokenCreatedAt, String taxId, String businessLicenseUrl) {
+        public PendingUser(User user, Instant tokenCreatedAt, String website, String description) {
             this.user = user;
             this.tokenCreatedAt = tokenCreatedAt;
-            this.taxId = taxId;
-            this.businessLicenseUrl = businessLicenseUrl;
+            this.website = website;
+            this.description = description;
         }
 
-        public User getUser() {
-            return user;
-        }
-
-        public Instant getTokenCreatedAt() {
-            return tokenCreatedAt;
-        }
-
-        public String getTaxId() {
-            return taxId;
-        }
-
-        public String getBusinessLicenseUrl() {
-            return businessLicenseUrl;
-        }
+        public User getUser() { return user; }
+        public Instant getTokenCreatedAt() { return tokenCreatedAt; }
+        public String getWebsite() { return website; }
+        public String getDescription() { return description; }
     }
-
 
 
     // Get all user
@@ -205,6 +193,8 @@ public class UserService {
         }
 
         try {
+            String role = (dto.getRole() != null && !dto.getRole().isBlank()) ? dto.getRole() : "user";
+            
             User user = User.builder()
                     .userName(dto.getUserName())
                     .firstName(dto.getFirstName())
@@ -212,14 +202,15 @@ public class UserService {
                     .email(dto.getEmail())
                     .password(passwordEncoder.encode(dto.getPassword()))
                     .gender(Boolean.TRUE.equals(dto.getGender()))
-                    .role(dto.getRole())
                     .createdAt(LocalDateTime.now())
                     .updatedAt(LocalDateTime.now())
                     .status("pending")
+                    .role(role)
+                    .socialLink(dto.getVerificationLink())
                     .build();
 
             String token = UUID.randomUUID().toString();
-            pendingUsers.put(token, new PendingUser(user, Instant.now(), dto.getTaxId(), dto.getBusinessLicenseUrl()));
+            pendingUsers.put(token, new PendingUser(user, Instant.now(), dto.getWebsite(), dto.getDescription()));
 
             emailService.sendRegistrationConfirmationEmail(
                     user.getEmail(),
@@ -261,29 +252,30 @@ public class UserService {
         }
 
         try {
-            user.setStatus("active");
-            if ("SUB_COMPANY".equals(user.getRole())) {
-                user.setRole("PENDING_PARTNER");
-            } else {
-                user.setRole("user");
-            }
             ZoneId vietnamZone = ZoneId.of("Asia/Ho_Chi_Minh");
             LocalDateTime now = LocalDateTime.now(vietnamZone);
             user.setCreatedAt(now);
             user.setUpdatedAt(now);
 
+            boolean isSubCompany = "SUB_COMPANY".equalsIgnoreCase(user.getRole());
+            if (isSubCompany) {
+                user.setStatus("PENDING_APPROVAL");
+            } else {
+                user.setStatus("active");
+                user.setRole("user");
+            }
+
             userRepository.save(user);
 
-            if ("PENDING_PARTNER".equals(user.getRole())) {
+            if (isSubCompany) {
                 SubCompanyDetails details = SubCompanyDetails.builder()
-                        .userId(user.getUserId())
                         .user(user)
-                        .website("")
-                        .description("Thông tin giới thiệu đang được cập nhật.")
-                        .taxId(pendingUser.getTaxId())
-                        .businessLicenseUrl(pendingUser.getBusinessLicenseUrl())
+                        .website(pendingUser.getWebsite())
+                        .description(pendingUser.getDescription())
                         .build();
                 subCompanyDetailsRepository.save(details);
+                pendingUsers.remove(token);
+                return "PENDING_APPROVAL_REQUIRED";
             }
 
             // tao token cho user luu cookie
@@ -670,16 +662,57 @@ public class UserService {
                 .build();
     }
 
-    public void changeUserToPartner(String userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Không tìm thấy user"));
+    public List<PendingCompanyResponse> getPendingCompanies(String bearerToken) {
+        ensureAdmin(bearerToken);
+        List<User> pendingUsers = userRepository.findAll().stream()
+                .filter(u -> "SUB_COMPANY".equalsIgnoreCase(u.getRole()) && "PENDING_APPROVAL".equalsIgnoreCase(u.getStatus()))
+                .toList();
 
-        if (!"PENDING_PARTNER".equals(user.getRole())) {
-            throw new AppException(ErrorCode.OPERATION_NOT_ALLOWED, "User không ở trạng thái chờ duyệt");
+        return pendingUsers.stream().map(u -> {
+            SubCompanyDetails details = subCompanyDetailsRepository.findById(u.getUserId()).orElse(null);
+            return PendingCompanyResponse.builder()
+                    .userId(u.getUserId())
+                    .userName(u.getUserName())
+                    .firstName(u.getFirstName())
+                    .lastName(u.getLastName())
+                    .email(u.getEmail())
+                    .phoneNumber(u.getPhoneNumber())
+                    .address(u.getAddress())
+                    .verificationLink(u.getSocialLink())
+                    .website(details != null ? details.getWebsite() : null)
+                    .description(details != null ? details.getDescription() : null)
+                    .createdAt(u.getCreatedAt())
+                    .build();
+        }).toList();
+    }
+
+    @Transactional
+    public void approveSubCompany(String bearerToken, String userId) {
+        ensureAdmin(bearerToken);
+        User u = userRepository.findById(userId)
+                .orElseThrow(() -> new AppException(USER_NOT_FOUND, "Người dùng không tìm thấy"));
+
+        if (!"SUB_COMPANY".equalsIgnoreCase(u.getRole()) || !"PENDING_APPROVAL".equalsIgnoreCase(u.getStatus())) {
+            throw new AppException(OPERATION_NOT_ALLOWED, "Chỉ duyệt công ty đang chờ duyệt");
         }
 
-        user.setRole("SUB_COMPANY");
-        user.setStatus("active");
-        userRepository.save(user);
+        u.setStatus("ACTIVE");
+        u.setUpdatedAt(LocalDateTime.now());
+        userRepository.save(u);
+    }
+
+    @Transactional
+    public void rejectSubCompany(String bearerToken, String userId) {
+        ensureAdmin(bearerToken);
+        User u = userRepository.findById(userId)
+                .orElseThrow(() -> new AppException(USER_NOT_FOUND, "Người dùng không tìm thấy"));
+
+        if (!"SUB_COMPANY".equalsIgnoreCase(u.getRole()) || !"PENDING_APPROVAL".equalsIgnoreCase(u.getStatus())) {
+            throw new AppException(OPERATION_NOT_ALLOWED, "Chỉ từ chối công ty đang chờ duyệt");
+        }
+
+        u.setStatus("REJECTED");
+        u.setUpdatedAt(LocalDateTime.now());
+        userRepository.save(u);
     }
 }

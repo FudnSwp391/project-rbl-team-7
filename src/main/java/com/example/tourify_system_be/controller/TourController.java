@@ -219,28 +219,25 @@ public class TourController {
 
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !(authentication.getPrincipal() instanceof CustomUserDetails)) {
-            throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Feedback không hợp lệ và đã bị xoá!"); // hoặc
-            // trả về// 401
+            throw new AppException(ErrorCode.UNCATEGORIZED_EXCEPTION, "Unauthorized");
         }
-
         CustomUserDetails currentUser = (CustomUserDetails) authentication.getPrincipal();
-
-        List<String> followerIds = followService.getFollowerIds(String.valueOf(currentUser.getId()));
-
         TourResponse tour = tourService.getTourById(tourId);
 
-        if (!followerIds.isEmpty() && tourService.getTourById(tourId).getStatus().equals("ACTIVE")) {
-            // 3. Tạo NotificationRequest
+        if (tour != null && tour.getManagementBy() != null) {
+            String tourCompanyId = tour.getManagementBy().getUserId();
+            
+            // Tạo NotificationRequest gửi cho công ty tour
             NotificationRequest notificationRequest = new NotificationRequest();
-            notificationRequest.setTitle("New Tour from " + currentUser.getUsername());
-            notificationRequest.setMessage("A new tour '" + tour.getTourName() + "' has been published.");
+            notificationRequest.setTitle("Tour Approved!");
+            notificationRequest.setMessage("Your tour '" + tour.getTourName() + "' has been approved by admin.");
             notificationRequest.setType("TOUR");
             notificationRequest.setLink("tourDetail?id=" + tour.getTourId());
-            notificationRequest.setImageUrl(tour.getThumbnail()); // nếu có
+            notificationRequest.setImageUrl(tour.getThumbnail()); 
             notificationRequest.setCreatedBy(String.valueOf(currentUser.getId()));
-            notificationRequest.setTargetUserIds(followerIds);
+            notificationRequest.setTargetUserIds(List.of(tourCompanyId));
 
-            // 4. Gửi thông báo
+            // Gửi thông báo
             notificationService.sendToUsers(notificationRequest);
         }
         return ResponseEntity.ok().body(Map.of("success", true));

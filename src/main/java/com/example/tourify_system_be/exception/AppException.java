@@ -6,7 +6,7 @@ public class AppException extends RuntimeException {
 
 
     public AppException(ErrorCode errorCode, String s) {
-        super(errorCode.getMessage());
+        super(s != null && !s.isEmpty() ? s : errorCode.getMessage());
         this.errorCode = errorCode;
     }
 

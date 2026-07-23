@@ -52,4 +52,7 @@ public class BookingTour {
     @Column(name = "created_at", nullable = false)
     LocalDateTime createdAt;
 
+    @Column(name = "payment_method")
+    String paymentMethod;
+
 }

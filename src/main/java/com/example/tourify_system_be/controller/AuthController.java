@@ -144,7 +144,15 @@ public class AuthController {
     public ResponseEntity<Object> confirmEmail(@RequestParam("token") String token, HttpServletResponse response) {
         String accessToken = userService.confirmTokenAndCreateUser(token);
 
-        if (accessToken != null) {
+        if ("PENDING_APPROVAL_REQUIRED".equals(accessToken)) {
+            // Redirect về frontend với thông báo chờ duyệt
+            String loginUrl = UriComponentsBuilder
+                    .fromUriString("http://localhost:8080/tourify/login?status=pending_approval")
+                    .build().toUriString();
+            return ResponseEntity.status(302)
+                    .header("Location", loginUrl)
+                    .build();
+        } else if (accessToken != null) {
             // Tạo cookie chứa token
             Cookie cookie = new Cookie("access_token", accessToken);
             cookie.setHttpOnly(false); // Nếu muốn JS truy cập, set false

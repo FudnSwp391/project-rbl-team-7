@@ -19,4 +19,5 @@ public class BookingTourResponse {
     private String status;
     private LocalDateTime createdAt;
     private String thumbnail;
+    private String paymentMethod;
 }

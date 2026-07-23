@@ -16,6 +16,15 @@ public class CategoryController {
 
     @GetMapping("/api/categories")
     public List<Category> getAllCategories() {
-        return categoryRepository.findAll(); // Bạn có thể thêm filter .findByStatus("active")
+        return categoryRepository.findAll(); 
+    }
+
+    @org.springframework.web.bind.annotation.PostMapping("/api/categories")
+    public Category createCategory(@org.springframework.web.bind.annotation.RequestBody Category category) {
+        if (category.getStatus() == null) {
+            category.setStatus("active");
+        }
+        category.setCreatedAt(java.time.LocalDateTime.now());
+        return categoryRepository.save(category);
     }
 }

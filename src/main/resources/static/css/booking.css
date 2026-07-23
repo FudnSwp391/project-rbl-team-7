@@ -274,6 +274,41 @@ body {
 }
 
 
+.payment-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #e0f7f4, #b2f0e6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 1.2rem;
+    color: #00896e;
+    transition: all 0.3s ease;
+}
+
+
+.payment-card.active .payment-icon {
+    background: linear-gradient(135deg, #00b894, #019172);
+    color: white;
+    box-shadow: 0 4px 12px rgba(0, 184, 148, 0.3);
+}
+
+
+.payment-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 20px;
+    background-color: #fff3e0;
+    color: #e65100;
+    font-size: 0.75rem;
+    font-weight: 600;
+    border: 1px solid #ffe0b2;
+}
+
+
 .visually-hidden {
     position: absolute;
     opacity: 0;

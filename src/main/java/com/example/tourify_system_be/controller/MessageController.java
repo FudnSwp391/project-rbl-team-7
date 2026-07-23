@@ -33,5 +33,16 @@ public class MessageController {
         return messageService.getChatHistory(myUserId, withUserId);
     }
 
+    @GetMapping("/unread-count")
+    public long getUnreadCount(@RequestHeader("Authorization") String token) {
+        String myUserId = jwtUtil.extractUserId(token.replace("Bearer ", ""));
+        return messageService.getUnreadCount(myUserId);
+    }
 
+    @PostMapping("/mark-read")
+    public void markChatAsRead(@RequestHeader("Authorization") String token,
+                               @RequestParam("with") String withUserId) {
+        String myUserId = jwtUtil.extractUserId(token.replace("Bearer ", ""));
+        messageService.markChatAsRead(myUserId, withUserId);
+    }
 }

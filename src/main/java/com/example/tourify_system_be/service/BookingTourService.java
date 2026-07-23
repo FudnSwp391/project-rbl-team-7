@@ -12,6 +12,7 @@ import com.example.tourify_system_be.exception.ErrorCode;
 import com.example.tourify_system_be.security.JwtUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import lombok.extern.slf4j.Slf4j;
 
 
@@ -33,27 +34,17 @@ public class BookingTourService {
     private final ITokenAuthenticationRepository iTokenAuthenticationRepository;
     private final JwtUtil jwtUtil;
 
+    @Transactional
     public BookingTourResponse createBooking(BookingTourRequest request, String token) {
         // Tách token khỏi chuỗi "Bearer ..."
         String tokenValue = token.startsWith("Bearer ") ? token.substring(7) : token;
 
-        // Tìm token trong DB
-        TokenAuthentication tokenAuth = iTokenAuthenticationRepository.findByTokenValue(tokenValue);
-        if (tokenAuth == null) {
-            throw new AppException(ErrorCode.INVALID_TOKEN, "Không tim thấy token trong DB!");
-        }
-
-        // Kiểm tra nếu token đã hết hạn hoặc bị vô hiệu
-        TokenAuthentication session = iTokenAuthenticationRepository.findByTokenValue(tokenValue);
-        if (session == null || !session.getIsUsed()) {
-            throw new AppException(ErrorCode.SESSION_EXPIRED, "Token này không tồn tại trong hệ thống!");
-        }
-        if (!session.getIsUsed()) {
-            throw new AppException(ErrorCode.SESSION_EXPIRED, "Hết phiên đăng nhập!");
-        }
+        jwtUtil.validateToken(tokenValue);
 
         // Trích xuất thông tin user
-        User user = tokenAuth.getUser();
+        String userId = jwtUtil.extractUserId(tokenValue);
+        User user = iUserRepository.findById(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "User không hợp lệ."));
 
         // Kiểm tra trạng thái tài khoản
         if (!"active".equalsIgnoreCase(user.getStatus())) {
@@ -65,7 +56,7 @@ public class BookingTourService {
             throw new AppException(ErrorCode.BOOKING_FORBIDDEN_ROLE, "Bạn không có quyền đặt tour!");
         }
 
-        Tour tour = iTourRepository.findById(request.getTourId())
+        Tour tour = iTourRepository.findByIdWithLock(request.getTourId())
                 .orElseThrow(() -> new AppException(ErrorCode.TOUR_NOT_FOUND, "Không thể tìm thấy tour!"));
         // Trạng thái tour phải là "active" thì mới đặt tour được
         if (!"active".equalsIgnoreCase(tour.getStatus())) {
@@ -87,8 +78,11 @@ public class BookingTourService {
             throw new AppException(ErrorCode.INVALID_PEOPLE_COUNT, "Số người lớn khng được bé hơn 1!");
         }
         int totalPeople = request.getAdultNumber() + request.getChildNumber();
-        if (totalPeople > tour.getMaxPeople()) {
-            throw new AppException(ErrorCode.EXCEED_MAX_PEOPLE, "Đã vượt quá số người cho phép!");
+        int currentAssigned = tour.getTouristNumberAssigned() == null ? 0 : tour.getTouristNumberAssigned();
+
+        if (currentAssigned + totalPeople > tour.getMaxPeople()) {
+            int available = Math.max(0, tour.getMaxPeople() - currentAssigned);
+            throw new AppException(ErrorCode.EXCEED_MAX_PEOPLE, "Exceeds the capacity of the tour. Only " + available + " spots remaining!");
         }
         if (totalPeople < tour.getMinPeople()) {
             throw new AppException(ErrorCode.BELOW_MIN_PEOPLE, "Không được ít hơn số người tối thiểu!");
@@ -96,11 +90,7 @@ public class BookingTourService {
 
 
         // ✅ Cập nhật số người đã được đặt cho tour
-        tour.setTouristNumberAssigned(
-                tour.getTouristNumberAssigned() == null
-                        ? totalPeople
-                        : tour.getTouristNumberAssigned() + totalPeople
-        );
+        tour.setTouristNumberAssigned(currentAssigned + totalPeople);
         iTourRepository.save(tour);
 
 // ✅ Tính giá mới
@@ -129,6 +119,7 @@ public class BookingTourService {
                 .dayEnd(dayEnd)
                 .totalPrice(totalPrice.intValue())
                 .status("Pending")
+                .paymentMethod(request.getPaymentMethod())
                 .createdAt(LocalDateTime.now())
                 .build();
 
@@ -163,6 +154,7 @@ public class BookingTourService {
                 .build();
     }
 
+    @Transactional
     public BookingTourResponse cancelBooking(BookingCancelRequest request, String token) {
         // 1. Kiểm tra JWT token hợp lệ và lấy userId
         String jwt = token.replace("Bearer ", "");
@@ -198,9 +190,18 @@ public class BookingTourService {
             throw new AppException(ErrorCode.INVALID_BOOKING_STATUS, "Feedback không hợp lệ và đã bị xoá!");
         }
 
-        // 5. Cập nhật trạng thái
+        // 5. Cập nhật trạng thái và hoàn lại chỗ
         booking.setStatus("cancelled");
         bookingTourRepository.save(booking);
+
+        Tour tour = iTourRepository.findByIdWithLock(booking.getTour().getTourId())
+                .orElseThrow(() -> new AppException(ErrorCode.TOUR_NOT_FOUND, "Không tìm thấy tour"));
+
+        int totalPeople = booking.getAdultNumber() + booking.getChildNumber();
+        int currentAssigned = tour.getTouristNumberAssigned() != null ? tour.getTouristNumberAssigned() : 0;
+        tour.setTouristNumberAssigned(Math.max(0, currentAssigned - totalPeople));
+        iTourRepository.save(tour);
+
 //        booking.setCancelReason(request.getReason());
         return BookingTourResponse.builder()
                 .bookingId(booking.getBookingId())
@@ -382,6 +383,7 @@ public class BookingTourService {
                 .dayStart(booking.getDayStart())
                 .dayEnd(booking.getDayEnd())
                 .thumbnail(booking.getTour().getThumbnail())
+                .paymentMethod(booking.getPaymentMethod())
                 .build();
     }
 

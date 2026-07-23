@@ -32,15 +32,15 @@ document.addEventListener('DOMContentLoaded', () => {
         })
         .then(json => {
             // APIResponse thứ tự: { code?, message?, result: [...] }
-            const users = json.result || [];
-            const tbody = document.querySelector('#accountTable tbody');
-            if (!tbody) {
-                console.error('Table body not found');
-                return;
-            }
-            tbody.innerHTML = '';  // xóa hàng mẫu
+            const usersData = json.result || [];
+            
+            const userTbody = document.querySelector('#userTable tbody');
+            const companyTbody = document.querySelector('#companyTable tbody');
+            
+            if (userTbody) userTbody.innerHTML = '';
+            if (companyTbody) companyTbody.innerHTML = '';
 
-            users.forEach(u => {
+            usersData.forEach(u => {
                 // Format ngày sinh (ISO → DD/MM/YYYY)
                 let dob = '';
                 if (u.dob) {
@@ -59,90 +59,70 @@ document.addEventListener('DOMContentLoaded', () => {
                 const statusClass = u.status && u.status.toLowerCase() === 'active'
                     ? 'status-active' : 'status-blocked';
 
-                // Tạo 1 row mới
                 const tr = document.createElement('tr');
-                tr.innerHTML = `
-        <td><input type="checkbox"></td>
-        <td>${u.role || ''}</td>
-        <td>
-          <div class="d-flex align-items-center">
-            <img src="${u.avatar || '/static/images/avatar_default.jpg'}"
-                 style="width:36px;height:36px;border-radius:50%;object-fit:cover;margin-right:10px;border:2px solid #b7e4c7;">
-            <div>
-              <div style="font-weight:600; color:#22292f;">
-                ${u.userName || ''}
-              </div>
-              <div style="font-size:0.95em; color:#8b909a;">
-                ${u.email || ''}
-              </div>
-            </div>
-          </div>
-        </td>
-        <td>${(u.firstName||'') + ' ' + (u.lastName||'')}</td>
-        <td>${gender}</td>
-        <td>${u.phoneNumber || ''}</td>
-        <td>${u.address || ''}</td>
-        <td>${dob}</td>
-        <td><span class="${statusClass}">${u.status || ''}</span></td>
-        <td class="action-btns">
-          ${u.role === 'PENDING_PARTNER' ? `<i class="fa fa-eye text-success" style="cursor:pointer; margin-right:5px;" title="Xem hồ sơ đối tác" onclick="viewPartnerDetails('${u.userId}')"></i>` : ''}
-          <i class="fa fa-pen text-primary" title="Edit"></i>
-          <i class="fa fa-trash text-danger" title="Delete"></i>
-        </td>
-      `;
-                tbody.appendChild(tr);
+
+                if (u.role === 'SUB_COMPANY') {
+                    // Populate Company Table
+                    const driveLink = u.socialLink ? `<a href="${u.socialLink}" target="_blank" class="text-primary text-decoration-underline">View Link</a>` : 'N/A';
+                    tr.innerHTML = `
+                        <td><input type="checkbox"></td>
+                        <td>${u.role || ''}</td>
+                        <td>
+                          <div class="d-flex align-items-center">
+                            <img src="${u.avatar || '/static/images/avatar_default.jpg'}"
+                                 style="width:36px;height:36px;border-radius:50%;object-fit:cover;margin-right:10px;border:2px solid #b7e4c7;" alt="avatar">
+                            <div>
+                              <div style="font-weight:600; color:#22292f;">
+                                ${u.userName || ''}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td>${(u.firstName||'') + ' ' + (u.lastName||'')}</td>
+                        <td>${u.email || ''}</td>
+                        <td>${u.phoneNumber || ''}</td>
+                        <td>${u.address || ''}</td>
+                        <td>${driveLink}</td>
+                        <td><span class="${statusClass}">${u.status || ''}</span></td>
+                        <td class="action-btns">
+                          <i class="fa fa-pen text-primary" title="Edit"></i>
+                          <i class="fa fa-trash text-danger" title="Delete"></i>
+                        </td>
+                    `;
+                    if (companyTbody) companyTbody.appendChild(tr);
+                } else {
+                    // Populate User Table
+                    tr.innerHTML = `
+                        <td><input type="checkbox"></td>
+                        <td>${u.role || ''}</td>
+                        <td>
+                          <div class="d-flex align-items-center">
+                            <img src="${u.avatar || '/static/images/avatar_default.jpg'}"
+                                 style="width:36px;height:36px;border-radius:50%;object-fit:cover;margin-right:10px;border:2px solid #b7e4c7;" alt="avatar">
+                            <div>
+                              <div style="font-weight:600; color:#22292f;">
+                                ${u.userName || ''}
+                              </div>
+                              <div style="font-size:0.95em; color:#8b909a;">
+                                ${u.email || ''}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td>${(u.firstName||'') + ' ' + (u.lastName||'')}</td>
+                        <td>${gender}</td>
+                        <td>${u.phoneNumber || ''}</td>
+                        <td>${u.address || ''}</td>
+                        <td>${dob}</td>
+                        <td><span class="${statusClass}">${u.status || ''}</span></td>
+                        <td class="action-btns">
+                          <i class="fa fa-pen text-primary" title="Edit"></i>
+                          <i class="fa fa-trash text-danger" title="Delete"></i>
+                        </td>
+                    `;
+                    if (userTbody) userTbody.appendChild(tr);
+                }
             });
         })
         .catch(err => console.error('Fetch users failed:', err));
-});
-
-let currentPartnerId = null;
-
-window.viewPartnerDetails = function(userId) {
-    currentPartnerId = userId;
-    const token = localStorage.getItem('accessToken');
-    fetch(`/tourify/api/useradmins/${userId}/partner-details`, {
-        method: 'GET',
-        headers: {
-            'Content-Type': 'application/json',
-            'Authorization': token
-        }
-    })
-    .then(res => res.json())
-    .then(data => {
-        if (data.result) {
-            document.getElementById('modalTaxId').textContent = data.result.taxId || 'N/A';
-            const licenseLink = document.getElementById('modalLicenseUrl');
-            if (data.result.businessLicenseUrl) {
-                licenseLink.href = data.result.businessLicenseUrl;
-                licenseLink.style.display = 'inline-block';
-            } else {
-                licenseLink.style.display = 'none';
-            }
-            const modal = new bootstrap.Modal(document.getElementById('partnerDetailsModal'));
-            modal.show();
-        }
-    })
-    .catch(err => console.error('Failed to fetch partner details:', err));
-};
-
-document.getElementById('btnApprovePartner')?.addEventListener('click', function() {
-    if (!currentPartnerId) return;
-    const token = localStorage.getItem('accessToken');
-    fetch(`/tourify/api/useradmins/${currentPartnerId}/approve-partner`, {
-        method: 'PUT',
-        headers: {
-            'Content-Type': 'application/json',
-            'Authorization': token
-        }
-    })
-    .then(res => res.json())
-    .then(data => {
-        alert("Đã duyệt thành công!");
-        location.reload();
-    })
-    .catch(err => {
-        console.error(err);
-        alert("Lỗi khi duyệt đối tác.");
-    });
 });

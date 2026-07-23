@@ -37,7 +37,12 @@ public class SecurityConfig {
                         .anyRequest().authenticated())
                 .oauth2Login(oauth2 -> oauth2
                         .loginPage("/login")
-                        .defaultSuccessUrl("/tourify/oauth/success", true))
+                        .defaultSuccessUrl("/tourify/oauth/success", true)
+                        .failureHandler((request, response, exception) -> {
+                            System.out.println("OAUTH2 LOGIN FAILED: " + exception.getMessage());
+                            exception.printStackTrace();
+                            response.sendRedirect("/tourify/login?error");
+                        }))
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();
     }

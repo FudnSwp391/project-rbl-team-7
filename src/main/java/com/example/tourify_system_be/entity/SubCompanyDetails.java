@@ -27,10 +27,4 @@ public class SubCompanyDetails {
 
     @Column(name = "description", columnDefinition = "TEXT")
     String description;
-
-    @Column(name = "tax_id")
-    String taxId;
-
-    @Column(name = "business_license_url")
-    String businessLicenseUrl;
 }

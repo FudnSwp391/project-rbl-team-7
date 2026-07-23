@@ -209,7 +209,8 @@ public class RevenueStatisticService {
                 .map(r -> new TourBookingStatisticResponse(
                         (String) r[0],
                         (String) r[1],
-                        ((Number) r[2]).longValue()
+                        ((Number) r[2]).longValue(),
+                        r[3] == null ? 0L : ((Number) r[3]).longValue()
                 ))
                 .collect(Collectors.toList());
     }

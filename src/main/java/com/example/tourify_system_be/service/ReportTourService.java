@@ -131,4 +131,11 @@ public class ReportTourService {
     public boolean hasReported(String tourId, String userId) {
         return reportTourRepository.existsByTour_TourIdAndUser_UserId(tourId, userId);
     }
+
+    @Transactional(readOnly = true)
+    public String getReportStatus(String tourId, String userId) {
+        return reportTourRepository.findByTour_TourIdAndUser_UserId(tourId, userId)
+                .map(ReportTour::getStatus)
+                .orElse("NONE");
+    }
 }

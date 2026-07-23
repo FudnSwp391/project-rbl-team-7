@@ -13,6 +13,7 @@ import java.util.Optional;
 import org.springframework.data.domain.Pageable;
 
 public interface IBookingTourRepository extends JpaRepository<BookingTour, String> {
+        List<BookingTour> findByStatusIgnoreCase(String status);
 
         // 1. Sub-company thống kê theo ngày
         @Query(value = "SELECT d.time, d.totalRevenue, u.user_id, u.user_name " +
@@ -25,7 +26,7 @@ public interface IBookingTourRepository extends JpaRepository<BookingTour, Strin
                         "  JOIN tours t ON b.tour_id = t.tour_id " +
                         "  WHERE t.manage_by = :subCompanyId " +
                         "    AND b.day_start BETWEEN :start AND :end " +
-                        "    AND b.status = 'SUCCESS' " +
+                        "    AND b.status = 'PAID' " +
                         "  GROUP BY time, t.manage_by " +
                         ") d ON u.user_id = d.subCompanyId " +
                         "WHERE u.role = 'SUB_COMPANY' AND u.user_id = :subCompanyId " +
@@ -45,7 +46,7 @@ public interface IBookingTourRepository extends JpaRepository<BookingTour, Strin
                         "  JOIN tours t ON b.tour_id = t.tour_id " +
                         "  WHERE t.manage_by = :subCompanyId " +
                         "    AND b.day_start BETWEEN :start AND :end " +
-                        "    AND b.status = 'SUCCESS' " +
+                        "    AND b.status = 'PAID' " +
                         "  GROUP BY time, t.manage_by " +
                         ") d ON u.user_id = d.subCompanyId " +
                         "WHERE u.role = 'SUB_COMPANY' AND u.user_id = :subCompanyId " +
@@ -65,7 +66,7 @@ public interface IBookingTourRepository extends JpaRepository<BookingTour, Strin
                         "  JOIN tours t ON b.tour_id = t.tour_id " +
                         "  WHERE t.manage_by = :subCompanyId " +
                         "    AND b.day_start BETWEEN :start AND :end " +
-                        "    AND b.status = 'SUCCESS' " +
+                        "    AND b.status = 'PAID' " +
                         "  GROUP BY time, t.manage_by " +
                         ") d ON u.user_id = d.subCompanyId " +
                         "WHERE u.role = 'SUB_COMPANY' AND u.user_id = :subCompanyId " +
@@ -79,7 +80,7 @@ public interface IBookingTourRepository extends JpaRepository<BookingTour, Strin
                         "       SUM(b.total_price) AS totalRevenue " +
                         "FROM bookings_tour b " +
                         "WHERE b.day_start BETWEEN :start AND :end " +
-                        "  AND b.status = 'SUCCESS' " +
+                        "  AND b.status = 'PAID' " +
                         "GROUP BY time " +
                         "ORDER BY time", nativeQuery = true)
         List<Object[]> getTotalRevenueByDay(@Param("start") LocalDateTime start,
@@ -90,7 +91,7 @@ public interface IBookingTourRepository extends JpaRepository<BookingTour, Strin
                         "       SUM(b.total_price) AS totalRevenue " +
                         "FROM bookings_tour b " +
                         "WHERE b.day_start BETWEEN :start AND :end " +
-                        "  AND b.status = 'SUCCESS' " +
+                        "  AND b.status = 'PAID' " +
                         "GROUP BY time " +
                         "ORDER BY time", nativeQuery = true)
         List<Object[]> getTotalRevenueByMonth(@Param("start") LocalDateTime start,
@@ -101,7 +102,7 @@ public interface IBookingTourRepository extends JpaRepository<BookingTour, Strin
                         "       SUM(b.total_price) AS totalRevenue " +
                         "FROM bookings_tour b " +
                         "WHERE b.day_start BETWEEN :start AND :end " +
-                        "  AND b.status = 'SUCCESS' " +
+                        "  AND b.status = 'PAID' " +
                         "GROUP BY time " +
                         "ORDER BY time", nativeQuery = true)
         List<Object[]> getTotalRevenueByYear(@Param("start") LocalDateTime start,
@@ -114,7 +115,7 @@ public interface IBookingTourRepository extends JpaRepository<BookingTour, Strin
                         "  SELECT t.manage_by AS subCompanyId, DATE_FORMAT(b.day_start, '%Y-%m-%d') AS time, " +
                         "         SUM(b.total_price) AS totalRevenue " +
                         "  FROM bookings_tour b JOIN tours t ON b.tour_id = t.tour_id " +
-                        "  WHERE b.day_start BETWEEN :start AND :end AND b.status='SUCCESS' " +
+                        "  WHERE b.day_start BETWEEN :start AND :end AND b.status='PAID' " +
                         "  GROUP BY subCompanyId, time " +
                         ") d ON u.user_id = d.subCompanyId " +
                         "WHERE u.role='SUB_COMPANY' " +
@@ -128,7 +129,7 @@ public interface IBookingTourRepository extends JpaRepository<BookingTour, Strin
                         "  SELECT t.manage_by AS subCompanyId, DATE_FORMAT(b.day_start, '%Y-%m') AS time, " +
                         "         SUM(b.total_price) AS totalRevenue " +
                         "  FROM bookings_tour b JOIN tours t ON b.tour_id = t.tour_id " +
-                        "  WHERE b.day_start BETWEEN :start AND :end AND b.status='SUCCESS' " +
+                        "  WHERE b.day_start BETWEEN :start AND :end AND b.status='PAID' " +
                         "  GROUP BY subCompanyId, time " +
                         ") d ON u.user_id = d.subCompanyId " +
                         "WHERE u.role='SUB_COMPANY' " +
@@ -142,7 +143,7 @@ public interface IBookingTourRepository extends JpaRepository<BookingTour, Strin
                         "  SELECT t.manage_by AS subCompanyId, YEAR(b.day_start) AS time, " +
                         "         SUM(b.total_price) AS totalRevenue " +
                         "  FROM bookings_tour b JOIN tours t ON b.tour_id = t.tour_id " +
-                        "  WHERE b.day_start BETWEEN :start AND :end AND b.status='SUCCESS' " +
+                        "  WHERE b.day_start BETWEEN :start AND :end AND b.status='PAID' " +
                         "  GROUP BY subCompanyId, time " +
                         ") d ON u.user_id = d.subCompanyId " +
                         "WHERE u.role='SUB_COMPANY' " +
@@ -163,20 +164,19 @@ public interface IBookingTourRepository extends JpaRepository<BookingTour, Strin
                         "WHERE b.tour.manageBy.userId = :userId")
         int countDistinctUserIdByManageBy(@Param("userId") String userId);
 
-        // Top SUCCESS tours toàn hệ thống
-        @Query(value = "SELECT b.tour_id, t.tour_name, COUNT(*) AS cnt " +
+        // Top tours toàn hệ thống
+        @Query(value = "SELECT b.tour_id, t.tour_name, COUNT(*) AS cnt, SUM(b.total_price) AS rev " +
                         "FROM bookings_tour b " +
                         "JOIN tours t ON b.tour_id = t.tour_id " +
-                        "WHERE b.status = 'SUCCESS' " +
                         "GROUP BY b.tour_id, t.tour_name " +
                         "ORDER BY cnt DESC", nativeQuery = true)
         List<Object[]> findTopBookedTours(Pageable pageable);
 
-        // Top SUCCESS tours của 1 sub-company
-        @Query(value = "SELECT b.tour_id, t.tour_name, COUNT(*) AS cnt " +
+        // Top tours của 1 sub-company
+        @Query(value = "SELECT b.tour_id, t.tour_name, COUNT(*) AS cnt, SUM(b.total_price) AS rev " +
                         "FROM bookings_tour b " +
                         "JOIN tours t ON b.tour_id = t.tour_id " +
-                        "WHERE b.status = 'SUCCESS' AND t.manage_by = :subCompanyId " +
+                        "WHERE t.manage_by = :subCompanyId " +
                         "GROUP BY b.tour_id, t.tour_name " +
                         "ORDER BY cnt DESC", nativeQuery = true)
         List<Object[]> findTopBookedToursBySubCompanyId(@Param("subCompanyId") String subCompanyId, Pageable pageable);

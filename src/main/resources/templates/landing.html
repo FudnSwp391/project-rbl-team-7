@@ -421,6 +421,44 @@
                     });
             }
 
+            // Kết nối WebSocket để nhận thông báo real-time
+            function connectWebSocket() {
+                const token = localStorage.getItem('accessToken');
+                if (!token) return;
+
+                function getUserIdFromToken() {
+                    try { return JSON.parse(atob(token.split('.')[1])).userId; } 
+                    catch(e) { return null; }
+                }
+                const userId = getUserIdFromToken();
+
+                const socket = new SockJS('/tourify/ws');
+                const stompClient = Stomp.over(socket);
+                stompClient.debug = null; // Tắt log debug
+                
+                stompClient.connect(
+                    { Authorization: 'Bearer ' + token },
+                    function (frame) {
+                        // Đăng ký nhận Notification chung (broadcast)
+                        stompClient.subscribe(`/topic/notifications`, function(notification) {
+                            fetchNotifications();
+                        });
+
+                        // Đăng ký nhận Notification riêng (private)
+                        if (userId) {
+                            stompClient.subscribe(`/topic/user/${userId}`, function(notification) {
+                                fetchNotifications();
+                            });
+                        }
+                    },
+                    function (error) {
+                        console.error('WebSocket Error:', error);
+                    }
+                );
+            }
+            
+            connectWebSocket();
+
             // Hàm cập nhật giao diện thông báo
             function updateNotificationUI(notifications) {
                 const badge = document.getElementById('notification-badge');
@@ -544,10 +582,37 @@
             if (!userId) {
                 console.error("❌ Không lấy được userId từ token!");
             } else {
+                fetchUnreadMessageCount();
+
+                function fetchUnreadMessageCount() {
+                    const token = localStorage.getItem('accessToken');
+                    fetch('/tourify/api/messages/unread-count', {
+                        headers: { 'Authorization': 'Bearer ' + token }
+                    })
+                    .then(res => res.text())
+                    .then(count => {
+                        const unreadBadge = document.getElementById('unread-badge');
+                        if (!unreadBadge) return;
+                        const num = parseInt(count || '0');
+                        if (num > 0) {
+                            unreadBadge.textContent = num;
+                            unreadBadge.style.display = 'inline-block';
+                        } else {
+                            unreadBadge.style.display = 'none';
+                        }
+                    })
+                    .catch(err => console.error(err));
+                }
+
                 const socket = new SockJS('/tourify/ws');
                 const stompClient = Stomp.over(socket);
 
-                stompClient.connect({}, () => {
+                stompClient.connect({ Authorization: 'Bearer ' + token }, () => {
+                    // ✅ Subscribe tin nhắn cá nhân
+                    stompClient.subscribe(`/user/queue/messages`, message => {
+                        fetchUnreadMessageCount();
+                    });
+
                     // ✅ Subscribe thông báo hệ thống
                     stompClient.subscribe('/topic/notifications', message => {
                         const data = JSON.parse(message.body);

@@ -497,10 +497,24 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // UI: đã report (ẩn nút Report, hiện nút Cancel)
-    function setUIReported() {
+    function setUIReported(msgHTML, isResolved = false) {
         if (btnOpenReportModal) btnOpenReportModal.classList.add('d-none');
-        if (btnCancelReport) btnCancelReport.classList.remove('d-none');
-        if (msgDiv) msgDiv.classList.remove('d-none');
+        
+        if (isResolved) {
+            if (btnCancelReport) btnCancelReport.classList.add('d-none');
+            if (msgDiv) {
+                msgDiv.innerHTML = msgHTML;
+                msgDiv.className = "alert alert-secondary mb-0 py-2 ms-2";
+                msgDiv.classList.remove('d-none');
+            }
+        } else {
+            if (btnCancelReport) btnCancelReport.classList.remove('d-none');
+            if (msgDiv) {
+                msgDiv.innerHTML = msgHTML || `<i class="fas fa-check-circle me-2"></i>Bạn đã báo cáo tour này. Admin đang xử lý.`;
+                msgDiv.className = "alert alert-success mb-0 py-2 ms-2"; 
+                msgDiv.classList.remove('d-none');
+            }
+        }
     }
 
     // UI: chưa report (hiện nút Report, ẩn nút Cancel)
@@ -551,9 +565,11 @@ document.addEventListener("DOMContentLoaded", function () {
                 if (!res.ok) throw new Error("API lỗi");
                 return res.json();
             })
-            .then(alreadyReported => {
-                if (alreadyReported === true) {
-                    setUIReported();
+            .then(data => {
+                if (data.status === "PENDING") {
+                    setUIReported(`<i class="fas fa-check-circle me-2"></i>Bạn đã báo cáo tour này. Admin đang xử lý.`);
+                } else if (data.status === "RESOLVED") {
+                    setUIReported(`<i class="fas fa-info-circle me-2"></i>Báo cáo của bạn đã được Admin xử lý.`, true);
                 } else {
                     setUIUnreported();
                 }

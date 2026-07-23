@@ -58,4 +58,19 @@ public class MessageService {
         )).collect(Collectors.toList());
     }
 
+    public long getUnreadCount(String userId) {
+        return messageRepository.countByReceiverIdAndIsReadFalse(userId);
+    }
+
+    public void markChatAsRead(String myUserId, String otherUserId) {
+        List<Message> unreadMsgs = messageRepository.findAllMessagesBetweenUsers(myUserId, otherUserId)
+            .stream()
+            .filter(m -> m.getReceiverId().equals(myUserId) && !m.getIsRead())
+            .collect(Collectors.toList());
+        
+        for (Message m : unreadMsgs) {
+            m.setIsRead(true);
+        }
+        messageRepository.saveAll(unreadMsgs);
+    }
 }

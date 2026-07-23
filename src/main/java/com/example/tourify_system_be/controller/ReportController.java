@@ -119,14 +119,14 @@ public class ReportController {
 
     // 7. Check đã report chưa, lấy userId từ token, không dùng query param userId
     @GetMapping("/check")
-    public ResponseEntity<?> hasReported(@RequestParam String tourId,
+    public ResponseEntity<?> checkReportStatus(@RequestParam String tourId,
                                          HttpServletRequest httpRequest) {
         String userId = extractUserIdFromToken(httpRequest);
         if (userId == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body("Unauthorized: Invalid or missing token");
         }
-        boolean reported = reportTourService.hasReported(tourId, userId);
-        return ResponseEntity.ok(reported);
+        String status = reportTourService.getReportStatus(tourId, userId);
+        return ResponseEntity.ok(java.util.Map.of("status", status));
     }
 }

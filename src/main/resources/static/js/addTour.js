@@ -157,13 +157,13 @@ async function handleAddTour(e) {
     if (response.ok && result.code === 1000) {
       Swal.fire({
         icon: 'success',
-        title: 'Tour created successfully!',
+        title: isEditing ? 'Tour updated successfully!' : 'Tour created successfully!',
         timer: 1600,
         showConfirmButton: false,
         toast: true,
         position: 'top-end'
       }).then(() => {
-        loadPage("addTour");
+        loadPage("tourList"); window.editingTourId = null; document.getElementById("addTourBtn").innerText = "+ Add Tour";
         setTimeout(() => {
           window.scrollTo({ top: 0, behavior: "smooth" });
         }, 400);

@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Dashlab Admin Panel</title>
+    <title>Tourify Admin Panel</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
@@ -17,59 +17,63 @@
 </head>
 
 <body>
-    <div class="sidebar d-flex flex-column p-3">
-        <h4 class="text-center fw-bold mb-4">Dashlab</h4>
-        <ul class="nav nav-pills flex-column mb-auto">
+    <div class="sidebar d-flex flex-column">
+        <!-- Logo -->
+        <div class="sidebar-brand">
+            <i class="fas fa-map-marker-alt"></i>
+            <span>Tourify</span>
+        </div>
+
+        <!-- Navigation -->
+        <ul class="nav nav-pills flex-column sidebar-nav mb-auto">
             <li class="nav-item">
                 <a id="dashboardLink" class="nav-link" href="javascript:void(0)" onclick="loadPage('dashboard')">
-                    <i class="fas fa-th-large me-2"></i> Dashboard
+                    <i class="fas fa-th-large"></i> <span>Dashboard</span>
                 </a>
             </li>
             <li class="nav-item">
-                <!-- CHÚ Ý: menu cha có id="tourMenuLink" -->
                 <a id="tourMenuLink" class="nav-link d-flex justify-content-between align-items-center"
                     data-bs-toggle="collapse" data-bs-target="#tourSubmenu" role="button" aria-expanded="false"
                     aria-controls="tourSubmenu">
-                    <span><i class="fas fa-suitcase me-2"></i> Tour</span>
+                    <span><i class="fas fa-suitcase"></i> <span>Tour</span></span>
                     <i class="fas fa-chevron-down small toggle-icon"></i>
                 </a>
                 <div class="collapse" id="tourSubmenu">
-                    <ul class="nav flex-column ms-3">
+                    <ul class="nav flex-column">
                         <li class="nav-item">
-                            <a id="tourListLink" class="nav-link" href="javascript:void(0)"
+                            <a id="tourListLink" class="nav-link sub-link" href="javascript:void(0)"
                                 onclick="loadPage('tourList')">
-                                <i class="fas fa-list me-2"></i> Tour List
+                                <i class="fas fa-list"></i> <span>Tour List</span>
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a id="addTourLink" class="nav-link" href="javascript:void(0)"
+                            <a id="addTourLink" class="nav-link sub-link" href="javascript:void(0)"
                                 onclick="loadPage('addTour')">
-                                <i class="fas fa-plus me-2"></i> Add Tour
+                                <i class="fas fa-plus"></i> <span>Add Tour</span>
                             </a>
                         </li>
                     </ul>
                 </div>
             </li>
             <li class="nav-item">
-                <!-- CHÚ Ý: menu cha có id="promotionMenuLink" -->
                 <a id="promotionMenuLink" class="nav-link d-flex justify-content-between align-items-center"
                     data-bs-toggle="collapse" data-bs-target="#promotionSubmenu" role="button" aria-expanded="false"
                     aria-controls="promotionSubmenu">
-                    <span><i class="fas fa-gift me-2"></i> Promotion</span>
+                    <span><i class="fas fa-gift"></i> <span>Promotion</span></span>
                     <i class="fas fa-chevron-down small toggle-icon"></i>
                 </a>
                 <div class="collapse" id="promotionSubmenu">
-                    <ul class="nav flex-column ms-3">
-                        <li class="nav-item" style="margin-top: 7px">
-                            <a id="promotionListLink" class="nav-link" href="javascript:void(0)"
+                    <ul class="nav flex-column">
+                        <li class="nav-item">
+                            <a id="promotionListLink" class="nav-link sub-link" href="javascript:void(0)"
                                 onclick="loadPage('promotionList')">
-                                <i class="fas fa-list me-2"></i> Promotion List
+                                <i class="fas fa-list"></i> <span>Promotion List</span>
                             </a>
                         </li>
-                        <li class="nav-item" style="margin-top: 4px">
-                            <a id="addPromotionLink" class="nav-link" href="javascript:void(0)"
+                        <li class="nav-item">
+                            <a id="addPromotionLink" class="nav-link sub-link" href="javascript:void(0)"
                                 onclick="loadPage('addPromotion')">
-                                <i class="fas fa-plus me-2"></i> Add Promotion
+                                <i class="fas fa-plus"></i> <span>Add Promotion</span>
                             </a>
                         </li>
                     </ul>
@@ -77,78 +81,117 @@
             </li>
             <li class="nav-item">
                 <a id="categoriesLink" class="nav-link" href="javascript:void(0)" onclick="loadPage('categories')">
-                    <i class="fas fa-th-list me-2"></i> Categories
+                    <i class="fas fa-th-list"></i> <span>Categories</span>
                 </a>
             </li>
             <li class="nav-item">
                 <a id="placesLink" class="nav-link" href="javascript:void(0)" onclick="loadPage('places')">
-                    <i class="fas fa-map-marker-alt me-2"></i> Places
+                    <i class="fas fa-map-marker-alt"></i> <span>Places</span>
                 </a>
             </li>
             <li class="nav-item">
                 <a id="bookingLink" class="nav-link" href="javascript:void(0)" onclick="loadPage('booking')">
-                    <i class="fas fa-calendar-alt me-2"></i> Booking
+                    <i class="fas fa-calendar-alt"></i> <span>Booking</span>
                 </a>
             </li>
             <li class="nav-item">
                 <a id="customersLink" class="nav-link" href="javascript:void(0)" onclick="loadPage('customers')">
-                    <i class="fas fa-users me-2"></i> Accounts
+                    <i class="fas fa-users"></i> <span>Accounts</span>
                 </a>
             </li>
             <li class="nav-item">
                 <a id="sellerLink" class="nav-link" href="javascript:void(0)" onclick="loadPage('seller')">
-                    <i class="fas fa-store me-2"></i> Tour By Company
+                    <i class="fas fa-store"></i> <span>Tour By Company</span>
                 </a>
             </li>
             <li class="nav-item">
                 <a id="analyticsLink" class="nav-link" href="javascript:void(0)" onclick="loadPage('analytics')">
-                    <i class="fas fa-chart-line me-2"></i> Analytics
+                    <i class="fas fa-chart-line"></i> <span>Analytics</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a id="reportsLink" class="nav-link" href="javascript:void(0)" onclick="loadPage('reports')">
+                    <i class="fas fa-flag"></i> <span>Reports</span>
                 </a>
             </li>
         </ul>
 
+        <!-- User Profile at bottom -->
+        <div class="sidebar-user">
+            <img src="https://randomuser.me/api/portraits/men/32.jpg" class="sidebar-user-avatar" alt="avatar"/>
+            <div class="sidebar-user-info">
+                <span class="sidebar-user-name" id="sidebarUserName">Admin</span>
+                <span class="sidebar-user-role" id="sidebarUserRole">Administrator</span>
+                <span class="sidebar-user-status"><i class="fas fa-circle"></i> Online</span>
+            </div>
+        </div>
+        <button class="sidebar-collapse-btn" id="sidebarCollapseBtn">
+            <i class="fas fa-chevron-left"></i> <span>Collapse</span>
+        </button>
     </div>
 
-    <div class="topbar d-flex justify-content-between align-items-center p-3 bg-light">
-        <div class="d-flex align-items-center gap-4">
-            <!-- Nút Home mới -->
-            <a href="/tourify/landing" class="btn btn-link text-dark fs-4 px-2 py-0" id="home-link"
-                style="text-decoration:none;">
-                <i class="fas fa-house"></i>
-            </a>
-            <button class="icon-button icon-badge" data-bs-toggle="modal" data-bs-target="#notificationModal">
-                <i class="fas fa-bell fa-lg"></i><span>3</span>
+    <div class="topbar">
+        <!-- Left group -->
+        <div class="topbar-left">
+            <button class="topbar-icon-btn" id="sidebarToggleBtn" title="Menu">
+                <i class="fas fa-bars"></i>
             </button>
-            <button class="icon-button icon-badge" data-bs-toggle="modal" data-bs-target="#messageModal">
-                <i class="fas fa-envelope fa-lg"></i><span>64</span>
+            <a href="/tourify/landing" class="topbar-icon-btn" title="Home">
+                <i class="fas fa-home"></i>
+            </a>
+            <li class="nav-item position-relative dropdown list-unstyled">
+                <a href="#" class="topbar-icon-btn dropdown-toggle" id="notification-link"
+                    data-bs-toggle="dropdown" aria-expanded="false" style="text-decoration:none;">
+                    <i class="fas fa-bell"></i>
+                    <span id="notification-badge"
+                        class="topbar-badge"
+                        style="display: none;">
+                        0
+                    </span>
+                </a>
+                <ul class="dropdown-menu dropdown-menu-end bg-light shadow p-2" aria-labelledby="notification-link"
+                    style="width: 350px; max-height: 400px; overflow-y: auto;">
+                    <li class="dropdown-header text-dark fw-bold border-bottom mb-2">Notifications</li>
+                    <div id="notification-list">
+                        <li class="dropdown-item text-center text-muted">No notifications</li>
+                    </div>
+                </ul>
+            </li>
+            <li class="nav-item position-relative list-unstyled">
+                <a th:href="@{/user/message}" class="topbar-icon-btn" id="message-link">
+                    <i class="fas fa-comment-dots"></i>
+                    <span id="unread-badge"
+                        class="topbar-badge"
+                        style="display: none;">
+                        0
+                    </span>
+                </a>
+            </li>
+        </div>
+
+        <!-- Center search bar -->
+        <div class="topbar-search">
+            <i class="fas fa-search"></i>
+            <input type="text" placeholder="Search tour, customer, booking..." />
+            <kbd>⌘K</kbd>
+        </div>
+
+        <!-- Right group -->
+        <div class="topbar-right">
+            <button class="topbar-icon-btn" title="Settings">
+                <i class="fas fa-cog"></i>
+            </button>
+            <div class="topbar-user">
+                <img src="https://randomuser.me/api/portraits/men/32.jpg" class="topbar-avatar" />
+                <span id="usernameDisplay" class="topbar-username"></span>
+            </div>
+            <button id="login-link" class="btn btn-success btn-sm" style="display: none;">
+                <i class="fas fa-sign-in-alt me-1"></i> Login
+            </button>
+            <button id="logout-link" class="topbar-logout-btn">
+                <i class="fas fa-sign-out-alt"></i> Logout
             </button>
         </div>
-        <!-- Message Icon (Realtime Chat) -->
-        <li class="nav-item position-relative list-unstyled me-2">
-            <a th:href="@{/user/message}" class="nav-link nav-custom" id="message-link">
-                <i class="fas fa-comment-dots fa-lg"></i>
-                <span id="unread-badge"
-                    class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
-                    style="font-size: 11px; min-width:18px; display: none;">
-                    0
-                </span>
-            </a>
-        </li>
-        <div class="d-flex align-items-center">
-            <img src="https://randomuser.me/api/portraits/men/32.jpg" class="rounded-circle me-2" width="32"
-                height="32" />
-            <span id="usernameDisplay" class="fw-semibold"></span>
-        </div>
-        <!-- ... -->
-        <button id="login-link" class="btn btn-success btn-sm ms-3" style="display: none;">
-            <i class="fas fa-sign-in-alt me-1"></i> Login
-        </button>
-        <button id="logout-link" class="btn btn-outline-success btn-sm ms-3">
-            <i class="fas fa-sign-out-alt me-1"></i> Logout
-        </button>
-        <!-- ... -->
-
-
     </div>
 
     <div class="main" id="mainContent">
@@ -271,6 +314,22 @@
         const userId = user && user.userId;
         const userName = user && user.userName; // Lấy userName từ JWT nếu có
 
+        // Set sidebar username and role
+        if (user) {
+            if (userName) {
+                const sidebarName = document.getElementById('sidebarUserName');
+                if (sidebarName) sidebarName.textContent = userName;
+            }
+            
+            const role = user.role ? user.role.toLowerCase() : "";
+            const sidebarRole = document.getElementById('sidebarUserRole');
+            if (sidebarRole) {
+                if (role === "admin") sidebarRole.textContent = "Admin";
+                else if (role === "sub_company") sidebarRole.textContent = "Tour Company";
+                else sidebarRole.textContent = user.role || "User";
+            }
+        }
+
         let stompClient = null;
 
         function connect() {
@@ -283,11 +342,150 @@
                     // SUBSCRIBE về đúng đích danh userId (Websocket cá nhân)
                     stompClient.subscribe(`/user/queue/messages`, function (message) {
                         const msg = JSON.parse(message.body);
+                        fetchUnreadMessageCount();
                         // Hiện tin nhắn đến
-                        showMessage(msg.senderId, msg.senderName, msg.content);
+                        if (document.getElementById('chatBox')) {
+                            showMessage(msg.senderId, msg.senderName, msg.content);
+                        }
+                    });
+
+                    // Đăng ký nhận Notification chung (broadcast)
+                    stompClient.subscribe(`/topic/notifications`, function(notification) {
+                        const noti = JSON.parse(notification.body);
+                        addNotificationToUI(noti);
+                    });
+
+                    // Đăng ký nhận Notification riêng (private)
+                    stompClient.subscribe(`/topic/user/\${userId}`, function(notification) {
+                        const noti = JSON.parse(notification.body);
+                        addNotificationToUI(noti);
                     });
                 }
             );
+        }
+
+        // --- HÀM LẤY NOTIFICATIONS BAN ĐẦU ---
+        function fetchNotifications() {
+            if (!accessToken) return;
+            fetch('/tourify/api/notifications', {
+                headers: { 'Authorization': 'Bearer ' + accessToken }
+            })
+            .then(res => res.json())
+            .then(data => {
+                updateNotificationUI(data.result || []);
+            })
+            .catch(err => console.error(err));
+        }
+
+        function updateNotificationUI(notifications) {
+            const notiList = document.getElementById('notification-list');
+            const notiBadge = document.getElementById('notification-badge');
+            if (!notiList || !notiBadge) return;
+            
+            notiList.innerHTML = '';
+            
+            let unreadCount = 0;
+            if (notifications.length === 0) {
+                notiList.innerHTML = '<li class="dropdown-item text-center text-muted">No notifications</li>';
+            } else {
+                notifications.forEach(n => {
+                    if (!n.isRead) unreadCount++;
+                    const item = document.createElement('li');
+                    item.className = 'dropdown-item border-bottom pb-2 pt-2 position-relative';
+                    item.style.whiteSpace = 'normal';
+                    item.style.cursor = 'pointer';
+                    item.innerHTML = `
+                        <div class="d-flex flex-column">
+                            <span style="font-weight: ${!n.isRead ? 'bold' : 'normal'}; color: #333;">
+                                ${n.message}
+                            </span>
+                            <small class="text-muted mt-1">${new Date(n.createdAt).toLocaleString('vi-VN')}</small>
+                        </div>
+                        ${!n.isRead ? `<span class="position-absolute top-50 end-0 translate-middle-y me-2 mark-read-btn" data-id="${n.id}" title="Đánh dấu đã đọc"><i class="fas fa-circle text-primary" style="font-size:10px;"></i></span>` : ''}
+                    `;
+                    notiList.appendChild(item);
+                });
+                
+                // Add click event to mark as read
+                notiList.querySelectorAll('.mark-read-btn').forEach(btn => {
+                    btn.addEventListener('click', function(e) {
+                        e.stopPropagation();
+                        markNotificationAsRead(this.getAttribute('data-id'));
+                    });
+                });
+            }
+            
+            if (unreadCount > 0) {
+                notiBadge.textContent = unreadCount;
+                notiBadge.style.display = 'inline-block';
+            } else {
+                notiBadge.style.display = 'none';
+            }
+        }
+
+        function markNotificationAsRead(notiId) {
+            if (!accessToken) return;
+            fetch('/tourify/api/notifications/read', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + accessToken
+                },
+                body: JSON.stringify([notiId])
+            })
+            .then(res => res.json())
+            .then(() => fetchNotifications())
+            .catch(err => console.error(err));
+        }
+
+        function addNotificationToUI(noti) {
+            const notiList = document.getElementById('notification-list');
+            const notiBadge = document.getElementById('notification-badge');
+            if (!notiList || !notiBadge) return;
+            
+            const emptyMsg = notiList.querySelector('.text-muted');
+            if (emptyMsg && emptyMsg.textContent === 'No notifications') {
+                notiList.innerHTML = '';
+            }
+            
+            const item = document.createElement('li');
+            item.className = 'dropdown-item d-flex flex-column border-bottom pb-2 pt-2';
+            item.style.whiteSpace = 'normal';
+            item.innerHTML = `
+                <span style="font-weight: bold; color: #333;">
+                    ${noti.message}
+                </span>
+                <small class="text-muted mt-1">${new Date(noti.createdAt).toLocaleString('vi-VN')}</small>
+            `;
+            notiList.insertBefore(item, notiList.firstChild);
+            
+            let count = parseInt(notiBadge.textContent || '0');
+            notiBadge.textContent = count + 1;
+            notiBadge.style.display = 'inline-block';
+        }
+
+        // Khởi chạy khi load
+        fetchNotifications();
+        fetchUnreadMessageCount();
+
+        function fetchUnreadMessageCount() {
+            if (!accessToken) return;
+            fetch('/tourify/api/messages/unread-count', {
+                headers: { 'Authorization': 'Bearer ' + accessToken }
+            })
+            .then(res => res.text())
+            .then(count => {
+                const unreadBadge = document.getElementById('unread-badge');
+                if (!unreadBadge) return;
+                const num = parseInt(count || '0');
+                if (num > 0) {
+                    unreadBadge.textContent = num;
+                    unreadBadge.style.display = 'inline-block';
+                } else {
+                    unreadBadge.style.display = 'none';
+                }
+            })
+            .catch(err => console.error(err));
         }
 
         function sendMsg() {

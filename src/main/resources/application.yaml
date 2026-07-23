@@ -18,8 +18,10 @@ spring:
   datasource:
     url: jdbc:mysql://localhost:3306/tourify?useSSL=false&serverTimezone=UTC
     username: root
-    password: Quang13082005@
+    password: ${DB_PASSWORD:your-db-password} # Extracted to application-secrets.yml
     driver-class-name: com.mysql.cj.jdbc.Driver
+
+
 
   jpa:
     hibernate:
@@ -30,7 +32,7 @@ spring:
     host: smtp.gmail.com
     port: 587
     username: Quang24101977@gmail.com
-    password: bltttovrkcjmtidy
+    password: ${MAIL_PASSWORD:your-mail-password} # Extracted to application-secrets.yml
     protocol: smtp
     properties:
       mail:
@@ -48,12 +50,12 @@ spring:
 
   ai:
     openai:
-      api-key: AIzaSyB40KYY-y4byuQYVgWg4TpFjYWjIdVen_I
+      api-key: ${OPENAI_API_KEY:your-openai-key} # Extracted to application-secrets.yml
       chat:
         base-url: https://generativelanguage.googleapis.com
         completions-path: /v1beta/openai/chat/completions
         options:
-          model: gemini-2.0-flash
+          model: gemini-3.5-flash
   jackson:
     time-zone: Asia/Ho_Chi_Minh
 
@@ -62,16 +64,16 @@ spring:
       client:
         registration:
           google:
-            client-id: ${CLIENT_ID}
-            client-secret: ${CLIENT_SECRET}
-            redirect-uri: "{baseUrl}/login/oauth2/code/google"
+            client-id: 35017545865-joqb8v3ipcvv9kcouo5giep0561q44b9.apps.googleusercontent.com
+            client-secret: ${GOOGLE_CLIENT_SECRET:your-google-secret} # Extracted to application-secrets.yml
+            redirect-uri: https://cider-compound-dating.ngrok-free.dev/tourify/login/oauth2/code/google
             scope:
-            - openid
-            - profile
-            - email
+              - openid
+              - profile
+              - email
         provider:
           google:
-            authorization-uri: https://accounts.google.com/o/oauth2/v2/auth
+            authorization-uri: https://accounts.google.com/o/oauth2/auth
             token-uri: https://oauth2.googleapis.com/token
             user-info-uri: https://www.googleapis.com/oauth2/v3/userinfo
             user-name-attribute: sub
@@ -82,11 +84,11 @@ google:
     credentialsLocation: classpath:credentials.json
 
 payos:
-  client-id: ${PAYOS_CLIENT_ID}
-  api-key: ${PAYOS_API_KEY}
-  checksum-key: ${PAYOS_CHECKSUM_KEY}
-  return-url: http://localhost:8080/tourify/${RETURN_URL}
-  cancel-url: http://localhost:8080/tourify/${CANCEL_URL}
+  client-id: ${PAYOS_CLIENT_ID:your-payos-client-id}
+  api-key: ${PAYOS_API_KEY:your-payos-api-key}
+  checksum-key: ${PAYOS_CHECKSUM_KEY:your-payos-checksum-key}
+  return-url: https://cider-compound-dating.ngrok-free.dev/tourify/api/payment-success
+  cancel-url: https://cider-compound-dating.ngrok-free.dev/tourify/payment-cancel
 
 cloudinary:
   cloud-name: ${CLOUDINARY_NAME}
@@ -104,5 +106,4 @@ logging:
 
 
 CLOUDINARY_NAME: djq3ddowy
-CLOUDINARY_API_KEY: 283596886186587
-CLOUDINARY_SECRET_KEY: gFmENVLlZ23VJ5Rt6393JDD-Lis
+# CLOUDINARY_API_KEY and SECRET_KEY are extracted to application-secrets.yml

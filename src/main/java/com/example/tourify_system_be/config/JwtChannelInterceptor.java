@@ -19,21 +19,37 @@ public class JwtChannelInterceptor implements ChannelInterceptor {
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
         StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
+        if (accessor == null) return message;
 
-        if (accessor != null && StompCommand.CONNECT.equals(accessor.getCommand())) {
+        if (StompCommand.CONNECT.equals(accessor.getCommand())) {
             String authHeader = accessor.getFirstNativeHeader("Authorization");
             if (authHeader != null && authHeader.startsWith("Bearer ")) {
                 String jwt = authHeader.substring(7);
                 try {
                     String userId = jwtUtil.extractUserId(jwt);
                     String username = jwtUtil.extractUsername(jwt);
-                    accessor.setUser(new StompPrincipal(userId, username)); // Gán principal
-                    System.out.println("JwtChannelInterceptor gán userId: " + userId);
+                    StompPrincipal principal = new StompPrincipal(userId, username);
+                    accessor.setUser(principal);
+                    System.out.println("JwtChannelInterceptor gán userId (CONNECT): " + userId);
+                    
+                    if (accessor.getSessionAttributes() != null) {
+                        accessor.getSessionAttributes().put("USER_PRINCIPAL", principal);
+                    }
+                    return org.springframework.messaging.support.MessageBuilder.createMessage(message.getPayload(), accessor.getMessageHeaders());
                 } catch (Exception ex) {
-                    System.out.println("JWT ERROR: " + ex.getMessage());
+                    System.out.println("JWT ERROR (CONNECT): " + ex.getMessage());
                 }
             } else {
                 System.out.println("JwtChannelInterceptor: Không tìm thấy Authorization header hoặc sai định dạng!");
+            }
+        } else {
+            // Với các command khác (như SEND, SUBSCRIBE...), tự động gắn lại Principal từ Session
+            if (accessor.getSessionAttributes() != null) {
+                Object principalObj = accessor.getSessionAttributes().get("USER_PRINCIPAL");
+                if (principalObj instanceof StompPrincipal) {
+                    accessor.setUser((StompPrincipal) principalObj);
+                    return org.springframework.messaging.support.MessageBuilder.createMessage(message.getPayload(), accessor.getMessageHeaders());
+                }
             }
         }
         return message;

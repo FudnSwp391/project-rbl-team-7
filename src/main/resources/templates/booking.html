@@ -283,38 +283,54 @@
 
                     <!-- Payment Methods -->
                     <div class="payment-options d-flex flex-column gap-3 mt-4">
-                        <!-- Pay in Bank -->
-                        <label class="payment-card active" for="payBank">
+                        <!-- Online Payment (VietQR) -->
+                        <label class="payment-card active" for="payVietQR">
                             <input
                                     checked
                                     class="form-check-input visually-hidden"
-                                    id="payBank"
+                                    id="payVietQR"
                                     name="payment"
                                     type="radio"
+                                    value="VIETQR"
                             />
-                            <div class="payment-text">
-                                <div class="payment-title">Pay in bank</div>
-                                <div class="payment-subtext">
-                                    Payment will be made in cash upon delivery.
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="payment-icon">
+                                    <i class="fas fa-qrcode"></i>
+                                </div>
+                                <div class="payment-text">
+                                    <div class="payment-title">Online Payment (VietQR)</div>
+                                    <div class="payment-subtext">
+                                        Scan the VietQR code with your banking app for instant
+                                        and automatic confirmation.
+                                    </div>
                                 </div>
                             </div>
                             <div class="payment-circle"></div>
                         </label>
 
 
-                        <!-- Pay in T-Pay -->
-                        <label class="payment-card" for="payTpay">
+                        <!-- Pay at Tourify Office -->
+                        <label class="payment-card" for="payOffice">
                             <input
                                     class="form-check-input visually-hidden"
-                                    id="payTpay"
+                                    id="payOffice"
                                     name="payment"
                                     type="radio"
+                                    value="OFFICE"
                             />
-                            <div class="payment-text">
-                                <div class="payment-title">Pay in T-Pay</div>
-                                <div class="payment-subtext">
-                                    T-Pay is a secure and user-friendly e-wallet designed
-                                    specifically for travelers booking with Tourify.
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="payment-icon">
+                                    <i class="fas fa-building"></i>
+                                </div>
+                                <div class="payment-text">
+                                    <div class="payment-title">Pay at Tourify Office</div>
+                                    <div class="payment-subtext">
+                                        Visit any Tourify office to pay by cash or card at least
+                                        3 days before your departure date.
+                                    </div>
+                                    <span class="payment-badge mt-1">
+                                        <i class="fas fa-clock me-1"></i>Booking held as "Awaiting Payment"
+                                    </span>
                                 </div>
                             </div>
                             <div class="payment-circle"></div>
@@ -583,34 +599,48 @@
             <button aria-label="Close" class="btn-close position-absolute top-0 end-0 m-3" data-bs-dismiss="modal"
                     type="button"></button>
 
-
-            <h5 class="modal-title fw-bold mb-3 text-success" id="qrModalLabel" style="font-size: 1.75rem">
+            <h5 class="modal-title fw-bold mb-2 mt-2" id="qrModalLabel" style="font-size: 1.5rem; color: #16b686;">
                 TOURIFY
             </h5>
 
-
-            <div class="form-check d-flex align-items-center gap-2 mb-3">
-                <input class="form-check-input custom-checkbox" id="saveInfoCheck" type="checkbox"/>
-                <label class="form-check-label small" for="saveInfoCheck">
+            <div class="form-check d-flex justify-content-center align-items-center gap-2 mb-3 mx-auto" style="width: fit-content;">
+                <input class="form-check-input mt-0" id="saveInfoCheck" type="checkbox" style="border-color: #16b686; cursor: pointer;"/>
+                <label class="form-check-label text-muted" for="saveInfoCheck" style="font-size: 0.8rem; cursor: pointer;">
                     Securely save my information for 1-click checkout
                 </label>
             </div>
 
+            <hr style="border-top: 1.5px dashed #ddd; margin: 0 10% 15px 10%;">
 
-            <div class="px-4 py-2 lg:basis-1/2" id="showQRCode">
-                <div class="flex items-center justify-center w-full text-center">
-                    <canvas id="qr"></canvas>
+            <p class="mb-1" style="color: #16b686; font-weight: 500; font-size: 0.95rem;">Scan to Pay with</p>
+            <div class="mb-3" style="font-size: 1.5rem; line-height: 1;">
+                <span style="color: #e51d20; font-weight: 800; font-family: 'Arial Black', Arial, sans-serif; letter-spacing: -1px;">Viet</span><span style="color: #1a4290; font-weight: 800; font-family: 'Arial Black', Arial, sans-serif; letter-spacing: -1px;">QR</span>
+            </div>
+
+            <div class="px-2 py-2" id="showQRCode">
+                <div class="d-flex justify-content-center">
+                    <div style="border: 2px solid #16b686; border-radius: 16px; padding: 12px; display: inline-block;">
+                        <canvas id="qr"></canvas>
+                    </div>
                 </div>
             </div>
 
+            <div class="mt-3 mb-3 mx-auto py-2" style="background-color: #f7fbf9; border-radius: 12px; width: 75%;">
+                <p class="text-muted mb-0" style="font-size: 0.9rem;">Total Amount</p>
+                <h4 class="fw-bold mb-0" id="qrTotalAmount" style="color: #16b686;">...</h4>
+            </div>
 
-            <button class="btn btn-outline-success mt-4 px-4 py-2 rounded-pill fw-semibold"
+            <p class="mb-3" style="font-size: 0.85rem; color: #555;">
+                <i class="far fa-clock" style="color: #16b686;"></i> This QR code will expire in <strong id="qrCountdown" style="color: #16b686;">15:00</strong>
+            </p>
+
+            <button class="btn btn-outline-success px-5 py-2 fw-semibold w-75 d-block mx-auto"
+                    style="border-radius: 30px; color: #16b686; border-color: #16b686;"
                     onclick="reloadQRCode()">
-                Reload QA Code
+                Reload QR Code
             </button>
 
-
-            <p class="text-muted small mt-3 mb-0 px-3" style="font-size: 0.75rem">
+            <p class="text-muted small mt-4 px-4" style="font-size: 0.65rem; line-height: 1.4;">
                 By confirming your subscription, you allow The Outdoor Inn Crowd
                 Limited to charge your card for this payment and future payments in
                 accordance with their terms. You can always cancel your

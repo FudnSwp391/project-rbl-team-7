@@ -5,6 +5,8 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import com.example.tourify_system_be.repository.IUserRepository;
+import com.example.tourify_system_be.entity.User;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
@@ -19,6 +21,7 @@ import java.io.IOException;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
+    private final IUserRepository userRepository;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -33,6 +36,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 CustomUserDetails userDetails = jwtUtil.getUserDetailsFromToken(token);
 
                 if (userDetails != null) {
+                    // Check if user is locked
+                    User user = userRepository.findById(userDetails.getId()).orElse(null);
+                    if (user != null && ("locked".equalsIgnoreCase(user.getStatus()) || "inactive".equalsIgnoreCase(user.getStatus()))) {
+                        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                        response.setContentType("application/json");
+                        response.setCharacterEncoding("UTF-8");
+                        response.getWriter().write("{\"code\": 403, \"message\": \"Tài khoản của bạn đã bị admin khóa.\"}");
+                        return;
+                    }
+
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
                     authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
@@ -46,8 +59,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 System.out.println();
             }
         } catch (Exception e) {
-            System.out.println();
-            e.printStackTrace(); // In đầy đủ trace
+            System.out.println("JWT Validation Error: " + e.getMessage());
         }
 
         filterChain.doFilter(request, response);

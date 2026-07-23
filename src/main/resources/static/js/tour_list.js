@@ -95,10 +95,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // Lấy userId subcompany từ managementBy
             const userId = tour.managementBy?.userId || '';
-            container.insertAdjacentHTML('beforeend', `
-    <div class="tour-luxury-card d-flex align-items-stretch mb-4"
+            // Kiểm tra xem tour đã full chưa
+        const isFull = (tour.touristNumberAssigned || 0) >= (tour.maxPeople || 999);
+        const fullOverlay = isFull ? `<div class="position-absolute w-100 h-100 d-flex align-items-center justify-content-center" style="background: rgba(0,0,0,0.5); border-radius: 24px; z-index: 10;">
+                                          <span class="badge bg-danger fs-3 px-4 py-2">ĐÃ FULL</span>
+                                      </div>` : '';
+        const cardStyleModifier = isFull ? 'opacity: 0.8; filter: grayscale(60%); pointer-events: none;' : '';
+
+        container.insertAdjacentHTML('beforeend', `
+    <div class="tour-luxury-card position-relative d-flex align-items-stretch mb-4"
          style="background: linear-gradient(135deg, #e5f9ff 0%, #fffbe7 100%);
-                border-radius: 24px; box-shadow: 0 8px 32px rgba(24,70,130,0.09);">
+                border-radius: 24px; box-shadow: 0 8px 32px rgba(24,70,130,0.09); ${cardStyleModifier}">
+      ${fullOverlay}
       <div class="position-relative tour-img-wrap"
            style="min-width:220px; max-width:220px; border-radius: 20px 0 0 20px;
                   overflow: hidden;">
@@ -169,6 +177,7 @@ document.addEventListener('DOMContentLoaded', () => {
             </a>
             <a href="/tourify/tour/booking?id=${tour.tourId}"
                class="action-btn"
+               style="${isFull ? 'display:none;' : ''}"
                title="Book this tour">
               <i class="fa fa-plane-departure"></i>
             </a>
@@ -179,16 +188,16 @@ document.addEventListener('DOMContentLoaded', () => {
   `);
         });
 
-        // --- Thêm sự kiện click chuyển hướng sang subcompanyDetail ---
-        container.querySelectorAll('.subcompany-link').forEach(div => {
-            div.addEventListener('click', function () {
-                const userId = this.getAttribute('data-user-id');
-                console.log('[Badge Click] userId:', userId);
-                if (userId) {
-                    window.location.href = `/tourify/subcompanyDetail?userId=${userId}`;
-                }
-            });
+    // Thêm event cho subcompany badge
+    document.querySelectorAll('.subcompany-link').forEach(link => {
+        link.addEventListener('click', function(e) {
+            e.stopPropagation();
+            const id = this.getAttribute('data-user-id');
+            if (id) {
+                window.location.href = `/tourify/subcompanyDetail?userId=${id}`;
+            }
         });
+    });
 
         scrollTarget.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -258,7 +267,7 @@ document.addEventListener('DOMContentLoaded', () => {
         filteredTours = allTours.filter(tour =>
             (!price || tour.price <= price) &&
             (!duration || tour.duration >= duration) &&
-            (!rating || Math.floor(tour.rating) === rating) &&
+            (!rating || (tour.rating != null && tour.rating >= rating)) &&
             (companies.length === 0 || companies.includes(tour.createdByUserName))
         );
         if (filteredTours.length === 0) {

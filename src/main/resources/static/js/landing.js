@@ -223,11 +223,15 @@ document.addEventListener("DOMContentLoaded", function () {
         const toursPage = recommendTours.slice(start, end);
 
         toursPage.forEach(tour => {
+            const imgSrc = tour.imageUrl && tour.imageUrl.trim() !== ''
+                ? (tour.imageUrl.startsWith('http') ? tour.imageUrl : `/tourify/uploads/${tour.imageUrl}`)
+                : 'https://via.placeholder.com/400x220?text=Tour+Image';
+
             const card = document.createElement('div');
             card.className = 'col-md-3';
             card.innerHTML = `
                 <div class="card h-100 shadow">
-                    <img src="${tour.imageUrl || 'https://via.placeholder.com/400x220?text=Tour+Image'}" class="card-img-top" style="height: 180px; object-fit: cover;">
+                    <img src="${imgSrc}" class="card-img-top" style="height: 180px; object-fit: cover;">
                     <div class="card-body d-flex flex-column">
                         <h5 class="card-title">${tour.tourName}</h5>
                         <p class="card-text text-muted mb-2">${tour.placeName || ''}</p>

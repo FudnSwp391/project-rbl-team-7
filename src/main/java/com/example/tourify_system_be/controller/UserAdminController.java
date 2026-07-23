@@ -1,16 +1,11 @@
 package com.example.tourify_system_be.controller;
 
 import com.example.tourify_system_be.dto.request.APIResponse;
-import com.example.tourify_system_be.entity.SubCompanyDetails;
-import com.example.tourify_system_be.repository.ISubCompanyDetailsRepository;
 import com.example.tourify_system_be.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.HashMap;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/useradmins")
@@ -18,7 +13,6 @@ import java.util.Map;
 public class UserAdminController {
 
     private final UserService userService;
-    private final ISubCompanyDetailsRepository subCompanyDetailsRepository;
 
     /**
      * Khoá tài khoản (chỉ ADMIN).
@@ -57,41 +51,56 @@ public class UserAdminController {
     }
 
     /**
-     * Duyệt đối tác (chỉ ADMIN).
+     * Lấy danh sách công ty tour đang chờ duyệt
      */
-    @PutMapping("/{id}/approve-partner")
-    public ResponseEntity<APIResponse<Void>> approvePartner(
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
-            @PathVariable("id") String userId) {
+    @GetMapping("/pending-companies")
+    public ResponseEntity<APIResponse<java.util.List<com.example.tourify_system_be.dto.response.PendingCompanyResponse>>> getPendingCompanies(
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
 
-        userService.changeUserToPartner(userId);
+        java.util.List<com.example.tourify_system_be.dto.response.PendingCompanyResponse> pendingCompanies = userService.getPendingCompanies(authorization);
 
-        APIResponse<Void> body = APIResponse.<Void>builder()
+        APIResponse<java.util.List<com.example.tourify_system_be.dto.response.PendingCompanyResponse>> body = APIResponse.<java.util.List<com.example.tourify_system_be.dto.response.PendingCompanyResponse>>builder()
                 .code(0)
-                .message("Đối tác đã được duyệt thành công!")
+                .message("Fetched pending companies successfully")
+                .result(pendingCompanies)
                 .build();
 
         return ResponseEntity.ok(body);
     }
 
     /**
-     * Lấy thông tin chứng từ chờ duyệt (chỉ ADMIN).
+     * Duyệt tài khoản công ty tour
      */
-    @GetMapping("/{id}/partner-details")
-    public ResponseEntity<APIResponse<Map<String, String>>> getPartnerDetails(
+    @PutMapping("/{id}/approve")
+    public ResponseEntity<APIResponse<Void>> approveCompany(
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
             @PathVariable("id") String userId) {
-        
-        SubCompanyDetails details = subCompanyDetailsRepository.findById(userId).orElse(null);
-        Map<String, String> result = new HashMap<>();
-        if (details != null) {
-            result.put("taxId", details.getTaxId());
-            result.put("businessLicenseUrl", details.getBusinessLicenseUrl());
-        }
-        
-        return ResponseEntity.ok(APIResponse.<Map<String, String>>builder()
+
+        userService.approveSubCompany(authorization, userId);
+
+        APIResponse<Void> body = APIResponse.<Void>builder()
                 .code(0)
-                .result(result)
-                .build());
+                .message("Company has been approved successfully")
+                .build();
+
+        return ResponseEntity.ok(body);
+    }
+
+    /**
+     * Từ chối tài khoản công ty tour
+     */
+    @PutMapping("/{id}/reject")
+    public ResponseEntity<APIResponse<Void>> rejectCompany(
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
+            @PathVariable("id") String userId) {
+
+        userService.rejectSubCompany(authorization, userId);
+
+        APIResponse<Void> body = APIResponse.<Void>builder()
+                .code(0)
+                .message("Company has been rejected successfully")
+                .build();
+
+        return ResponseEntity.ok(body);
     }
 }

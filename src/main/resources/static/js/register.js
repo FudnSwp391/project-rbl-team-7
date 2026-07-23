@@ -33,6 +33,16 @@
             return;
         }
 
+        const isTourCompany = document.getElementById("isTourCompany").checked;
+        const verificationLinkInput = document.getElementById("verificationLink");
+
+        if (isTourCompany && !verificationLinkInput.value.trim()) {
+            showValidation(verificationLinkInput, "Please provide a verification link.");
+            messageDiv.textContent = "Please provide a verification link.";
+            messageDiv.classList.add("text-danger");
+            return;
+        }
+
         const data = {
             firstName: form.firstName.value.trim(),
             lastName: form.lastName.value.trim(),
@@ -40,14 +50,11 @@
             email: form.email.value.trim(),
             passwordConfirm: passwordConfirm,
             password: password,
+            role: isTourCompany ? "SUB_COMPANY" : "user",
+            website: isTourCompany ? document.getElementById("website").value.trim() : "",
+            description: isTourCompany ? document.getElementById("description").value.trim() : "",
+            verificationLink: isTourCompany ? verificationLinkInput.value.trim() : ""
         };
-
-        const registerAsPartner = document.getElementById("registerAsPartner");
-        if (registerAsPartner && registerAsPartner.checked) {
-            data.role = "SUB_COMPANY";
-            data.taxId = document.getElementById("taxId").value.trim();
-            data.businessLicenseUrl = document.getElementById("businessLicenseUrl").value.trim();
-        }
 
         console.log("Registering with data:", data);
 
@@ -115,21 +122,15 @@ document.querySelectorAll(".toggle-password").forEach((icon) => {
     });
 });
 
-document.addEventListener("DOMContentLoaded", () => {
-    const registerAsPartner = document.getElementById("registerAsPartner");
-    const partnerFields = document.getElementById("partnerFields");
-    
-    if (registerAsPartner && partnerFields) {
-        registerAsPartner.addEventListener("change", function() {
-            if (this.checked) {
-                partnerFields.style.display = "block";
-                document.getElementById("taxId").required = true;
-                document.getElementById("businessLicenseUrl").required = true;
-            } else {
-                partnerFields.style.display = "none";
-                document.getElementById("taxId").required = false;
-                document.getElementById("businessLicenseUrl").required = false;
-            }
-        });
+document.getElementById("isTourCompany").addEventListener("change", function () {
+    const companyFields = document.getElementById("companyFields");
+    const verificationLinkInput = document.getElementById("verificationLink");
+    if (this.checked) {
+        companyFields.classList.remove("d-none");
+        verificationLinkInput.setAttribute("required", "required");
+    } else {
+        companyFields.classList.add("d-none");
+        verificationLinkInput.removeAttribute("required");
+        verificationLinkInput.classList.remove("is-invalid");
     }
 });

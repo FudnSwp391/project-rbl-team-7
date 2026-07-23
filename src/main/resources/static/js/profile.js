@@ -79,10 +79,23 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
             const target = document.getElementById(`tab-${tab}`);
-            target.classList.add("active");
-            target.style.display = "block";
+            if(target) {
+                target.classList.add("active");
+                target.style.display = "block";
+            }
         });
     });
+
+    // Check URL for tab param and activate it
+    const urlParams = new URLSearchParams(window.location.search);
+    const tabParam = urlParams.get('tab');
+    if (tabParam) {
+        const targetTabLink = document.querySelector(`#profileTabs .nav-link[data-tab="${tabParam}"]`);
+        if (targetTabLink) {
+            // Trigger click to run existing logic and load history if needed
+            targetTabLink.click();
+        }
+    }
 });
 
 function editField(field) {
@@ -831,8 +844,8 @@ function renderFilteredBookings() {
             const start = new Date(b.dayStart);
             return start > now && b.status.toUpperCase() !== 'CANCELLED' && b.status.toUpperCase() !== 'SUCCESS';
         });
-        // Sắp xếp tăng dần theo dayStart (gần nhất lên đầu)
-        filtered.sort((a, b) => new Date(a.dayStart) - new Date(b.dayStart));
+        // Sắp xếp giảm dần theo ngày tạo (mới đặt lên đầu)
+        filtered.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     } else {
         filtered = allBookings.filter(b => {
             const end = new Date(b.dayEnd);
@@ -854,7 +867,7 @@ function renderFilteredBookings() {
                 <i class="fas fa-suitcase-rolling fa-3x mb-3" style="color:var(--primary-color)"></i>
                 <h5 class="mb-2" style="color:var(--primary-color)">Bạn chưa có chuyến đi sắp tới</h5>
                 <p class="text-muted mb-3">Khám phá các tour hấp dẫn và lên kế hoạch cho chuyến đi tiếp theo của bạn!</p>
-                <a href="/tourify/tour-list" class="btn btn-success px-4 py-2" style="background: linear-gradient(90deg, #16b686 60%, #b8ead2 100%); border:none; font-weight:600;">Khám phá tour ngay</a>
+                <a href="/tourify/tour" class="btn btn-success px-4 py-2" style="background: linear-gradient(90deg, #16b686 60%, #b8ead2 100%); border:none; font-weight:600;">Khám phá tour ngay</a>
             `;
         } else {
             noBookingDiv.innerHTML = `
@@ -882,10 +895,12 @@ function createBookingCard(booking) {
     else if (booking.status.toUpperCase() === 'CANCELLED') statusColor = 'danger';
     else if (booking.status.toUpperCase() === 'SUCCESS') statusColor = 'success';
 
-    // Nếu SUCCESS thì thêm 2 nút: Feedback + Re-book
     let extraButtonsHTML = '';
     let feedbackModalHTML = '';
-    if (booking.status.toUpperCase() === 'SUCCESS') {
+    const isCompleted = booking.status.toUpperCase() === 'SUCCESS' || 
+                        ((booking.status.toUpperCase() === 'PAID' || booking.status.toUpperCase() === 'CONFIRMED') && end < new Date());
+                        
+    if (isCompleted) {
         extraButtonsHTML = `
             <div class="d-flex justify-content-between mt-3">
                 <button type="button"
@@ -899,6 +914,54 @@ function createBookingCard(booking) {
                 </a>
             </div>
         `;
+    } else if (booking.status.toUpperCase() === 'PENDING') {
+        const pm = booking.paymentMethod;
+        let countdownHTML = '';
+        if (pm === 'VIETQR' || pm === 'CARD') {
+            const expireTime = new Date(created.getTime() + 5 * 60000); // 5 mins
+            if (expireTime > new Date()) {
+                countdownHTML = `
+                <div class="alert alert-warning p-2 mb-2 d-flex align-items-center" style="font-size:0.9em; border-radius:10px;">
+                    <i class="fas fa-clock me-2 fa-spin"></i>
+                    <span>Payment in: <strong class="text-danger timer-element" data-expire="${expireTime.getTime()}">Calculating...</strong></span>
+                </div>`;
+                extraButtonsHTML = `
+                <div class="d-flex justify-content-end mt-3">
+                    <button type="button" class="btn btn-outline-danger btn-sm w-100" onclick="cancelPendingBooking('${booking.bookingId}')">
+                        <i class="fas fa-times me-1"></i> Cancel Tour
+                    </button>
+                </div>`;
+            } else {
+                countdownHTML = `
+                <div class="alert alert-danger p-2 mb-2" style="font-size:0.9em; border-radius:10px;">
+                    <i class="fas fa-exclamation-triangle me-1"></i>Payment expired. Booking has been automatically canceled.
+                </div>`;
+            }
+        } else {
+            // OFFICE hoặc chưa rõ
+            const expireDate = new Date(start.getTime() - 3 * 24 * 60 * 60 * 1000); // 3 days before start
+            if (expireDate > new Date()) {
+                countdownHTML = `
+                <div class="alert alert-info p-2 mb-2" style="font-size:0.9em; border-radius:10px;">
+                    <i class="fas fa-info-circle me-1"></i>Office payment deadline:<br><strong>${expireDate.toLocaleDateString('vi-VN')}</strong>
+                </div>`;
+                extraButtonsHTML = `
+                <div class="d-flex justify-content-end mt-3">
+                    <button type="button" class="btn btn-outline-danger btn-sm w-100" onclick="cancelPendingBooking('${booking.bookingId}')">
+                        <i class="fas fa-times me-1"></i> Cancel Tour
+                    </button>
+                </div>`;
+            } else {
+                countdownHTML = `
+                <div class="alert alert-danger p-2 mb-2" style="font-size:0.9em; border-radius:10px;">
+                    <i class="fas fa-exclamation-triangle me-1"></i>Office payment expired.
+                </div>`;
+            }
+        }
+        feedbackModalHTML = countdownHTML; // Reuse this var just to inject it above extraButtons
+    }
+
+    if (isCompleted) {
         feedbackModalHTML = `
         <!-- Modal feedback riêng cho booking này -->
 <div class="modal fade" id="feedbackModal-${booking.bookingId}" tabindex="-1" aria-labelledby="feedbackModalLabel-${booking.bookingId}" aria-hidden="true">
@@ -955,9 +1018,10 @@ function createBookingCard(booking) {
             <div class="mb-2"><i class="fas fa-users me-1" style="color:var(--secondary-color)"></i> <span>${booking.adultNumber} adults, ${booking.childNumber} children</span></div>
             <div class="mb-2"><i class="fas fa-money-bill-wave me-1" style="color:var(--secondary-color)"></i> <span style="font-weight:600; color:var(--secondary-color)">${booking.totalPrice.toLocaleString()} đ</span></div>
             <div class="mt-auto text-end"><small class="text-muted">Booked: ${createdStr}</small></div>
+            ${booking.status.toUpperCase() === 'PENDING' ? feedbackModalHTML : ''}
             ${extraButtonsHTML}
         </div>
-        ${feedbackModalHTML}
+        ${isCompleted ? feedbackModalHTML : ''}
     </div>
     `;
     return col;
@@ -1050,6 +1114,65 @@ function initStarRating(modal) {
             });
         });
     });
+}
+
+// Cập nhật Timer đếm ngược mỗi giây
+setInterval(() => {
+    document.querySelectorAll('.timer-element').forEach(el => {
+        const expireTime = parseInt(el.getAttribute('data-expire'));
+        const now = new Date().getTime();
+        const distance = expireTime - now;
+
+        if (distance <= 0) {
+            el.innerHTML = "Expired";
+            el.closest('.card-body').querySelector('.btn-outline-danger')?.remove(); // Xóa nút Hủy nếu tự động hủy
+        } else {
+            const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+            const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+            el.innerHTML = minutes + "m " + seconds + "s";
+        }
+    });
+}, 1000);
+
+async function cancelPendingBooking(bookingId) {
+    const isConfirm = await Swal.fire({
+        title: 'Are you sure you want to cancel?',
+        text: "This action will release the seats for others. You won't be able to revert this!",
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#3085d6',
+        confirmButtonText: 'Yes, cancel it!',
+        cancelButtonText: 'No'
+    });
+
+    if (!isConfirm.isConfirmed) return;
+
+    const token = localStorage.getItem("accessToken");
+    if (!token) return;
+
+    try {
+        Swal.fire({ title: 'Processing...', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); }});
+        
+        const res = await fetch('/tourify/api/booking/cancel', {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ bookingId: bookingId, reason: "Canceled by user" })
+        });
+
+        const data = await res.json();
+        if (res.ok && data.code === 1000) {
+            Swal.fire('Canceled!', 'Your booking has been canceled.', 'success');
+            fetchAndRenderBookings(); // Tải lại danh sách
+        } else {
+            Swal.fire('Failed', data.message || 'Failed to cancel booking', 'error');
+        }
+    } catch (err) {
+        Swal.fire('Error', 'Cannot connect to server', 'error');
+    }
 }
 
 // Gọi hàm này mỗi khi mở modal feedback (hoặc sau khi render modal động)
