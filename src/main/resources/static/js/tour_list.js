@@ -13,17 +13,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const paginationWrapper = pagination.closest('.text-center');
     const scrollTarget = document.getElementById('tourListScrollable');
     // Compare modal elements
-    const compareHeader = document.getElementById('compareHeader');
-    const compareBody = document.getElementById('compareBody');
-    const doCompareBtn = document.getElementById('doCompareBtn');
     const compareModalEl = document.getElementById('compareModal');
     const compareModal = new bootstrap.Modal(compareModalEl);
     // Dropdown
     const compareDropdownWrap = document.getElementById('compareDropdownWrap');
     const compareDropdownSelect = document.getElementById('compareDropdownSelect');
     const addDropdownTourBtn = document.getElementById('addDropdownTourBtn');
-    // Show only differences checkbox (chỉ lấy từ DOM 1 lần)
-    const showDiffCheckbox = document.getElementById('showDifferencesOnly');
+
 
     // Chunk size for paging
     const chunkSize = 4;
@@ -388,7 +384,7 @@ document.addEventListener('DOMContentLoaded', () => {
         compareModal.show();
     });
 
-    compareHeader.addEventListener('click', e => {
+    document.getElementById('compareCardsContainer').addEventListener('click', e => {
         const btnRemove = e.target.closest('.btn-remove-compare');
         if (btnRemove) {
             const id = btnRemove.dataset.tourId;
@@ -447,108 +443,73 @@ document.addEventListener('DOMContentLoaded', () => {
         compareDropdownWrap.style.display = 'none';
     }
 
-    // Highlight differences and filter rows
-    function highlightDifferences() {
-        // Xóa class highlight cũ
-        compareBody.querySelectorAll('td').forEach(td => td.classList.remove('compare-diff'));
-        compareBody.querySelectorAll('tr').forEach(tr => {
-            const cells = Array.from(tr.querySelectorAll('td'));
-            if (!cells.length) return;
-            const values = cells.map(td => td.innerText.trim());
-            const allSame = values.every(val => val === values[0]);
-            if (!allSame) {
-                cells.forEach(td => td.classList.add('compare-diff'));
-            }
-        });
-    }
-
-    function filterShowDiffRows() {
-        if (!showDiffCheckbox) return;
-        const checked = showDiffCheckbox.checked;
-        if (!checked) {
-            Array.from(compareBody.querySelectorAll('tr')).forEach(tr => tr.style.display = '');
-        } else {
-            Array.from(compareBody.querySelectorAll('tr')).forEach(tr => {
-                const hasDiff = tr.querySelector('.compare-diff');
-                tr.style.display = hasDiff ? '' : 'none';
-            });
-        }
-    }
-    doCompareBtn.addEventListener('click', () => {
-        highlightDifferences();
-        filterShowDiffRows();
-    });
-
-    if (showDiffCheckbox) {
-        showDiffCheckbox.onchange = function () {
-            highlightDifferences();
-            filterShowDiffRows();
-        };
-    }
-
     compareModalEl.addEventListener('hidden.bs.modal', () => {
         compareArray = [];
         compareMainTour = null;
-        compareHeader.innerHTML = '';
-        compareBody.innerHTML = '';
-        doCompareBtn.disabled = true;
+        document.getElementById('compareCardsContainer').innerHTML = '';
         hideCompareDropdown();
-        if (showDiffCheckbox) showDiffCheckbox.checked = false;
     });
 
     // --- Render Compare Controls ---
     function renderCompareControls() {
-        compareArray = compareArray.slice(0, 4);
+        compareArray = compareArray.slice(0, 3); // Max 3 tours
         compareArray = compareArray.filter(t => allTours.some(x => x.tourId === t.tourId));
         if (!compareArray.length && compareMainTour) compareArray = [compareMainTour];
 
-        // Header render: Each tour has View Details and Remove (except first)
-        let headerHtml = `<th>Field</th>`;
-        compareArray.forEach((t, idx) => {
-            headerHtml += `<th>
-            <div class="d-flex align-items-center gap-2">
-              <span>${t.tourName}</span>
-              <button class="btn btn-link btn-sm px-1 btn-view-detail"
-                      data-tour-id="${t.tourId}"
-                      title="View details">
-                  <i class="fa fa-eye"></i>
-              </button>
-              ${idx === 0 ? '' : `
-                <button class="btn btn-sm btn-outline-danger ms-1 btn-remove-compare"
-                        data-tour-id="${t.tourId}" title="Remove from comparison">
-                    <i class="fas fa-minus"></i>
-                </button>
-              `}
-            </div>
-        </th>`;
+        const container = document.getElementById('compareCardsContainer');
+        let html = '';
+
+        compareArray.forEach(t => {
+            let fieldsHtml = compareFields.map(([label, key]) => `
+                <div class="compare-item mb-3" data-key="${key}">
+                   <small class="text-muted d-block text-uppercase fw-bold mb-1" style="font-size: 0.7rem; letter-spacing: 0.5px;">${label}</small>
+                   <span class="compare-value text-dark">${t[key] ?? 'N/A'}</span>
+                </div>
+            `).join('');
+
+            html += `
+            <div class="col-12 col-md-4 compare-col position-relative" data-tour-id="${t.tourId}">
+              <div class="card shadow-sm h-100 rounded-4 border-0">
+                 <!-- Sticky Header -->
+                 <div class="card-header bg-white sticky-top pt-4 border-bottom pb-3" style="z-index: 10;">
+                     <div class="d-flex justify-content-between align-items-start mb-2">
+                         <h5 class="card-title fw-bold mb-0 text-truncate" style="font-size: 1.1rem; line-height: 1.4; max-width: 80%;" title="${t.tourName}">${t.tourName}</h5>
+                         <button class="btn btn-sm btn-light text-danger btn-remove-compare flex-shrink-0 rounded-circle" data-tour-id="${t.tourId}">
+                            <i class="fas fa-times"></i>
+                         </button>
+                     </div>
+                     <img src="${t.thumbnail || 'https://via.placeholder.com/300x150?text=No+Image'}" class="img-fluid rounded-3 mb-3 w-100" style="height: 140px; object-fit: cover;" alt="Tour thumbnail">
+                     <h4 class="fw-bold text-success mb-3">${(t.price || 0).toLocaleString('vi-VN')} đ</h4>
+                     <div class="d-flex gap-2">
+                         <a href="/tourify/tourDetail?id=${t.tourId}" class="btn btn-outline-secondary w-50 rounded-pill fw-semibold">Detail</a>
+                         <a href="/tourify/tour/booking?id=${t.tourId}" class="btn btn-success w-50 rounded-pill fw-semibold shadow-sm">Book</a>
+                     </div>
+                 </div>
+                 
+                 <!-- Card Body (Properties) -->
+                 <div class="card-body p-4 pt-3">
+                    ${fieldsHtml}
+                 </div>
+              </div>
+            </div>`;
         });
+
         const otherTours = allTours.filter(t => !compareArray.some(c => c.tourId === t.tourId));
-        if (compareArray.length < 4 && otherTours.length > 0) {
-            headerHtml += `<th>
-            <button class="btn btn-sm btn-outline-success btn-add-compare" title="Add">
-                <i class="fas fa-plus"></i>
-            </button>
-        </th>`;
+        if (compareArray.length < 3 && otherTours.length > 0) {
+            html += `
+            <div class="col-12 col-md-4">
+                <div class="text-center p-4 border border-2 border-success border-opacity-25 rounded-4 w-100 h-100 d-flex flex-column align-items-center justify-content-center bg-success-subtle bg-opacity-10" style="min-height: 400px; border-style: dashed !important;">
+                    <button class="btn btn-success btn-lg rounded-circle mb-3 btn-add-compare shadow-sm" style="width: 60px; height: 60px;">
+                        <i class="fas fa-plus"></i>
+                    </button>
+                    <h5 class="text-success fw-bold">Add Tour</h5>
+                    <p class="text-muted small">Select another tour to compare</p>
+                </div>
+            </div>`;
         }
-        compareHeader.innerHTML = headerHtml;
 
-        // Render body
-        compareBody.innerHTML = compareFields.map(([label, key]) => {
-            let row = `<tr><th>${label}</th>`;
-            compareArray.forEach(t => {
-                row += `<td>${t[key] ?? ''}</td>`;
-            });
-            if (compareArray.length < 4 && otherTours.length > 0) row += `<td></td>`;
-            row += `</tr>`;
-            return row;
-        }).join('');
+        container.innerHTML = html;
 
-        doCompareBtn.disabled = compareArray.length < 2;
-
-        // Clean previous state
-        compareBody.querySelectorAll('td').forEach(td => td.classList.remove('compare-diff'));
-        compareBody.querySelectorAll('tr').forEach(tr => tr.style.display = '');
-        if (showDiffCheckbox) showDiffCheckbox.checked = false;
         hideCompareDropdown();
     }
 
